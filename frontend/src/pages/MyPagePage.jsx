@@ -29,7 +29,7 @@ const PAID_LEAVE_HELP_ITEMS = [
     label: '対象',
     icon: 'bi-person-check',
     tone: 'teal',
-    body: '正社員のみ対象です。',
+    body: '正社員・契約社員が対象です。',
   },
   {
     key: 'start',

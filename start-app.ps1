@@ -1,4 +1,4 @@
-# フロントエンドをビルドし、java -jar で 8080 ポート起動（Maven グローバル不要）
+﻿# フロントエンドをビルドし、java -jar で 8080 ポート起動（Maven グローバル不要）
 $ErrorActionPreference = "Stop"
 $Root = $PSScriptRoot
 
@@ -83,7 +83,7 @@ if ($jarNeedsRebuild) {
     Write-Host ""
     Write-Host "バックエンドをパッケージしています..." -ForegroundColor Cyan
     Write-Host "JAVA_HOME: $env:JAVA_HOME" -ForegroundColor Gray
-    & .\mvnw.cmd -q package -DskipTests
+    & .\mvnw.cmd -q package "-Dmaven.test.skip=true"
     if ($LASTEXITCODE -ne 0) {
         Write-Host "バックエンドのパッケージに失敗しました。" -ForegroundColor Red
         exit 1
