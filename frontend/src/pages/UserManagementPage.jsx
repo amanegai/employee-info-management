@@ -44,6 +44,7 @@ const EMPTY_FORM = {
   employeeLabel: '',
   employeeCodeQuery: '',
   enabled: true,
+  mfaRequired: false,
 };
 
 function userToForm(user) {
@@ -82,6 +83,7 @@ function userToForm(user) {
     employeeLabel: linked,
     employeeCodeQuery: '',
     enabled: user.enabled,
+    mfaRequired: Boolean(user.mfaRequired),
   };
 }
 
@@ -629,6 +631,7 @@ export default function UserManagementPage() {
         assignments,
         employeeId: form.employeeId ? Number(form.employeeId) : null,
         enabled: form.enabled,
+        mfaRequired: form.mfaRequired,
       };
       if (form.password.trim()) {
         payload.password = form.password;
@@ -698,74 +701,114 @@ export default function UserManagementPage() {
             title="ユーザー一覧"
             count={totalUsers}
             hideCount={loading}
+            badge={
+              hasActiveFilters ? (
+                <span className="list-section-filter-badge">絞り込み中</span>
+              ) : null
+            }
           />
 
           <div className="user-mgmt-toolbar">
-            <form className="file-list-filter-form user-mgmt-filter-form" onSubmit={handleSearch}>
-              <div className="file-list-filter-row">
-                <div className="input-group file-list-search">
-                  <span className="input-group-text">
-                    <i className="bi bi-search" aria-hidden="true" />
+            <form className="user-mgmt-filter-form" onSubmit={handleSearch}>
+              <div className="user-mgmt-filter-search-row">
+                <div className="input-group user-mgmt-filter-search">
+                  <span className="input-group-text" aria-hidden="true">
+                    <i className="bi bi-search" />
                   </span>
                   <input
                     type="search"
                     className="form-control"
-                    placeholder="ユーザー名 / 表示名 / メール / 社員ID・氏名"
+                    placeholder="ユーザー名・表示名・メール・社員で検索"
                     value={filterDraft.keyword}
                     onChange={(e) => setFilterDraft((prev) => ({ ...prev, keyword: e.target.value }))}
                     aria-label="キーワード検索"
                   />
                 </div>
-                <select
-                  className="form-select file-list-filter-select"
-                  value={filterDraft.role}
-                  onChange={(e) => setFilterDraft((prev) => ({ ...prev, role: e.target.value }))}
-                  aria-label="ロールで絞り込み"
-                >
-                  <option value="">すべてのロール</option>
-                  {USER_ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="form-select file-list-filter-select"
-                  value={filterDraft.affiliationCompany}
-                  onChange={(e) =>
-                    setFilterDraft((prev) => ({ ...prev, affiliationCompany: e.target.value }))
-                  }
-                  aria-label="所属会社で絞り込み"
-                >
-                  <option value="">すべての会社</option>
-                  {companyOptions.map((company) => (
-                    <option key={company} value={company}>
-                      {company}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="form-select file-list-filter-select"
-                  value={filterDraft.enabled}
-                  onChange={(e) => setFilterDraft((prev) => ({ ...prev, enabled: e.target.value }))}
-                  aria-label="状態で絞り込み"
-                >
-                  <option value="">すべての状態</option>
-                  <option value="true">有効</option>
-                  <option value="false">無効</option>
-                </select>
-                <button type="submit" className="btn btn-primary app-btn file-list-filter-submit">
-                  検索
-                </button>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary app-btn file-list-filter-clear"
-                    onClick={handleClearFilters}
-                  >
-                    クリア
+                <div className="user-mgmt-filter-actions">
+                  <button type="submit" className="btn btn-primary app-btn user-mgmt-filter-submit">
+                    <i className="bi bi-search" aria-hidden="true" />
+                    検索
                   </button>
-                )}
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary app-btn user-mgmt-filter-clear"
+                      onClick={handleClearFilters}
+                    >
+                      <i className="bi bi-x-lg" aria-hidden="true" />
+                      クリア
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="user-mgmt-filter-fields">
+                <label className="user-mgmt-filter-field" htmlFor="user-filter-role">
+                  <span className="user-mgmt-filter-label">ロール</span>
+                  <select
+                    id="user-filter-role"
+                    className="form-select"
+                    value={filterDraft.role}
+                    onChange={(e) => setFilterDraft((prev) => ({ ...prev, role: e.target.value }))}
+                  >
+                    <option value="">すべて</option>
+                    {USER_ROLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="user-mgmt-filter-field" htmlFor="user-filter-company">
+                  <span className="user-mgmt-filter-label">所属会社</span>
+                  <select
+                    id="user-filter-company"
+                    className="form-select"
+                    value={filterDraft.affiliationCompany}
+                    onChange={(e) =>
+                      setFilterDraft((prev) => ({ ...prev, affiliationCompany: e.target.value }))
+                    }
+                  >
+                    <option value="">すべて</option>
+                    {companyOptions.map((company) => (
+                      <option key={company} value={company}>
+                        {company}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="user-mgmt-filter-field">
+                  <span className="user-mgmt-filter-label" id="user-filter-status-label">
+                    状態
+                  </span>
+                  <div
+                    className="user-mgmt-status-pills"
+                    role="group"
+                    aria-labelledby="user-filter-status-label"
+                  >
+                    {[
+                      { value: '', label: 'すべて' },
+                      { value: 'true', label: '有効' },
+                      { value: 'false', label: '無効' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value || 'all'}
+                        type="button"
+                        className={`user-mgmt-status-pill${
+                          filterDraft.enabled === opt.value ? ' is-active' : ''
+                        }`}
+                        aria-pressed={filterDraft.enabled === opt.value}
+                        onClick={() =>
+                          setFilterDraft((prev) => ({ ...prev, enabled: opt.value }))
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </form>
 
@@ -888,8 +931,8 @@ export default function UserManagementPage() {
                         </span>
                       </td>
                       <td className="user-mgmt-col-flag">
-                        <span className={`user-mgmt-mfa ${user.totpEnabled ? 'is-enabled' : 'is-disabled'}`}>
-                          {user.totpEnabled ? '有効' : '無効'}
+                        <span className={`user-mgmt-mfa ${user.mfaRequired ? 'is-enabled' : 'is-disabled'}`}>
+                          {user.mfaRequired ? '有効' : '無効'}
                         </span>
                       </td>
                       <td className="user-mgmt-col-flag">
@@ -1375,37 +1418,65 @@ export default function UserManagementPage() {
                       </p>
                     )}
 
-                    <div className="user-form-status-card">
-                      <div className="user-form-status-text">
-                        <span className="user-form-status-title">アカウント状態</span>
-                        <span className="user-form-status-desc">
-                          {form.enabled
-                            ? '有効 — ログインとシステム利用が可能です'
-                            : '無効 — ログインできません'}
-                        </span>
+                    <div className="user-form-status-stack">
+                      <div className="user-form-status-card">
+                        <div className="user-form-status-text">
+                          <span className="user-form-status-title">アカウント状態</span>
+                          <span className="user-form-status-desc">
+                            {form.enabled
+                              ? '有効 — ログインとシステム利用が可能です'
+                              : '無効 — ログインできません'}
+                          </span>
+                        </div>
+                        <label className="user-form-switch" htmlFor="userEnabled">
+                          <input
+                            id="userEnabled"
+                            type="checkbox"
+                            className="user-form-switch-input"
+                            checked={form.enabled}
+                            disabled={editingUser?.username === currentUser?.username}
+                            onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                          />
+                          <span className="user-form-switch-track" aria-hidden="true">
+                            <span className="user-form-switch-thumb" />
+                          </span>
+                          <span className="user-form-switch-label">
+                            {form.enabled ? '有効' : '無効'}
+                          </span>
+                        </label>
+                        {editingUser?.username === currentUser?.username && (
+                          <p className="user-form-status-note mb-0">
+                            <i className="bi bi-info-circle" aria-hidden="true" />
+                            自分自身のアカウントは無効にできません
+                          </p>
+                        )}
                       </div>
-                      <label className="user-form-switch" htmlFor="userEnabled">
-                        <input
-                          id="userEnabled"
-                          type="checkbox"
-                          className="user-form-switch-input"
-                          checked={form.enabled}
-                          disabled={editingUser?.username === currentUser?.username}
-                          onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                        />
-                        <span className="user-form-switch-track" aria-hidden="true">
-                          <span className="user-form-switch-thumb" />
-                        </span>
-                        <span className="user-form-switch-label">
-                          {form.enabled ? '有効' : '無効'}
-                        </span>
-                      </label>
-                      {editingUser?.username === currentUser?.username && (
-                        <p className="user-form-status-note mb-0">
-                          <i className="bi bi-info-circle" aria-hidden="true" />
-                          自分自身のアカウントは無効にできません
-                        </p>
-                      )}
+
+                      <div className="user-form-status-card">
+                        <div className="user-form-status-text">
+                          <span className="user-form-status-title">二要素認証</span>
+                          <span className="user-form-status-desc">
+                            {form.mfaRequired
+                              ? '有効 — ログイン時に二要素認証が必要です'
+                              : '無効 — パスワードのみでログインできます'}
+                          </span>
+                        </div>
+                        <label className="user-form-switch" htmlFor="userMfaRequired">
+                          <input
+                            id="userMfaRequired"
+                            type="checkbox"
+                            className="user-form-switch-input"
+                            checked={form.mfaRequired}
+                            onChange={(e) => setForm({ ...form, mfaRequired: e.target.checked })}
+                          />
+                          <span className="user-form-switch-track" aria-hidden="true">
+                            <span className="user-form-switch-thumb" />
+                          </span>
+                          <span className="user-form-switch-label">
+                            {form.mfaRequired ? '有効' : '無効'}
+                          </span>
+                        </label>
+                      </div>
                     </div>
                   </div>
 

@@ -20,6 +20,7 @@ export default function AccountSecurityPage() {
   const { showMessage } = useAppMessage();
   const isAdmin = canManageUsers(user);
   const totpEnabled = Boolean(user?.totpEnabled);
+  const mfaRequired = Boolean(user?.mfaRequired);
   const recoveryCodesRemaining = user?.recoveryCodesRemaining ?? 0;
   const needsTotpForRegenerate = recoveryCodesRemaining > 0;
 
@@ -345,7 +346,7 @@ export default function AccountSecurityPage() {
               </form>
             )}
 
-            {totpEnabled && !isAdmin && (
+            {totpEnabled && !mfaRequired && (
               <div className="account-security-danger-zone">
                 <div>
                   <h3 className="account-security-danger-title">二段階認証を無効にする</h3>

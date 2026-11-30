@@ -124,6 +124,7 @@ class ProjectInfoParserTest {
                 null,
                 "2026-01-01",
                 "2026-01-01",
+                0,
                 List.of()
         );
 

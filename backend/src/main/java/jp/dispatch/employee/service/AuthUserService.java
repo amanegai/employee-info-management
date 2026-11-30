@@ -97,6 +97,7 @@ public class AuthUserService {
         AssignmentWrite primary = primaryAssignment(assignments);
         Long employeeId = normalizeEmployeeId(request.employeeId(), null);
         String email = normalizeEmail(request.email());
+        boolean mfaRequired = Boolean.TRUE.equals(request.mfaRequired());
         authUserRepository.createUser(
                 username,
                 passwordEncoder.encode(request.password()),
@@ -105,6 +106,7 @@ public class AuthUserService {
                 primary.departmentId(),
                 primary.affiliationCompany(),
                 employeeId,
+                mfaRequired,
                 roles
         );
         Long userId = authUserRepository.findAllUsers().stream()
@@ -129,6 +131,7 @@ public class AuthUserService {
         List<String> roles = rolesFromAssignments(assignments);
         AssignmentWrite primary = primaryAssignment(assignments);
         boolean enabled = request.enabled() == null || request.enabled();
+        boolean mfaRequired = Boolean.TRUE.equals(request.mfaRequired());
         ensureAdminPreserved(existing, roles, enabled);
         Long employeeId = normalizeEmployeeId(request.employeeId(), id);
 
@@ -139,7 +142,8 @@ public class AuthUserService {
                 primary.departmentId(),
                 primary.affiliationCompany(),
                 employeeId,
-                enabled
+                enabled,
+                mfaRequired
         );
         if (request.password() != null && !request.password().isBlank()) {
             authUserRepository.updatePassword(id, passwordEncoder.encode(request.password()));
@@ -196,6 +200,7 @@ public class AuthUserService {
                 user.employeeName(),
                 user.enabled(),
                 user.totpEnabled(),
+                user.mfaRequired(),
                 assignments
         );
     }

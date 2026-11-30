@@ -11,6 +11,7 @@ public record UserDto(
         String affiliationCompany,
         Long employeeId,
         boolean totpEnabled,
+        boolean mfaRequired,
         int recoveryCodesRemaining,
         List<AuthUserAssignmentDto> assignments
 ) {

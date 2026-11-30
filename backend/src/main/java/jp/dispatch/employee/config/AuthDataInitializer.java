@@ -36,6 +36,7 @@ public class AuthDataInitializer implements ApplicationRunner {
                 null,
                 null,
                 null,
+                true,
                 List.of(AuthRoles.ADMIN)
         );
         authUserRepository.createUser(

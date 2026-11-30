@@ -100,13 +100,27 @@ public class AuthUserRepository {
             Long employeeId,
             List<String> roles
     ) {
+        createUser(username, passwordHash, displayName, email, departmentId, affiliationCompany, employeeId, false, roles);
+    }
+
+    public void createUser(
+            String username,
+            String passwordHash,
+            String displayName,
+            String email,
+            Long departmentId,
+            String affiliationCompany,
+            Long employeeId,
+            boolean mfaRequired,
+            List<String> roles
+    ) {
         jdbc.update(
                 """
                 INSERT INTO auth_user (
                     username, password_hash, display_name, email,
-                    department_id, affiliation_company, employee_id, enabled
+                    department_id, affiliation_company, employee_id, enabled, mfa_required
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
                 """,
                 username,
                 passwordHash,
@@ -114,7 +128,8 @@ public class AuthUserRepository {
                 email,
                 departmentId,
                 affiliationCompany,
-                employeeId
+                employeeId,
+                mfaRequired ? 1 : 0
         );
         Long userId = jdbc.queryForObject(
                 "SELECT id FROM auth_user WHERE username = ?",
@@ -249,7 +264,8 @@ public class AuthUserRepository {
                 SELECT u.id, u.username, u.display_name, u.email, u.department_id, d.name AS department_name,
                        u.affiliation_company,
                        u.employee_id, e.employee_code, e.name AS employee_name, u.enabled,
-                       COALESCE(u.totp_enabled, 0) AS totp_enabled
+                       COALESCE(u.totp_enabled, 0) AS totp_enabled,
+                       COALESCE(u.mfa_required, 0) AS mfa_required
                 FROM auth_user u
                 LEFT JOIN department d ON d.id = u.department_id
                 LEFT JOIN employee e ON e.id = u.employee_id
@@ -292,7 +308,8 @@ public class AuthUserRepository {
                 SELECT u.id, u.username, u.display_name, u.email, u.department_id, d.name AS department_name,
                        u.affiliation_company,
                        u.employee_id, e.employee_code, e.name AS employee_name, u.enabled,
-                       COALESCE(u.totp_enabled, 0) AS totp_enabled
+                       COALESCE(u.totp_enabled, 0) AS totp_enabled,
+                       COALESCE(u.mfa_required, 0) AS mfa_required
                 FROM auth_user u
                 LEFT JOIN department d ON d.id = u.department_id
                 LEFT JOIN employee e ON e.id = u.employee_id
@@ -364,7 +381,8 @@ public class AuthUserRepository {
                 SELECT u.id, u.username, u.display_name, u.email, u.department_id, d.name AS department_name,
                        u.affiliation_company,
                        u.employee_id, e.employee_code, e.name AS employee_name, u.enabled,
-                       COALESCE(u.totp_enabled, 0) AS totp_enabled
+                       COALESCE(u.totp_enabled, 0) AS totp_enabled,
+                       COALESCE(u.mfa_required, 0) AS mfa_required
                 FROM auth_user u
                 LEFT JOIN department d ON d.id = u.department_id
                 LEFT JOIN employee e ON e.id = u.employee_id
@@ -389,7 +407,8 @@ public class AuthUserRepository {
                 rs.getString("employee_code"),
                 rs.getString("employee_name"),
                 rs.getInt("enabled") == 1,
-                rs.getInt("totp_enabled") == 1
+                rs.getInt("totp_enabled") == 1,
+                rs.getInt("mfa_required") == 1
         );
     }
 
@@ -407,6 +426,15 @@ public class AuthUserRepository {
                 userId
         );
         return enabled != null && enabled == 1;
+    }
+
+    public boolean isMfaRequired(long userId) {
+        Integer required = jdbc.queryForObject(
+                "SELECT mfa_required FROM auth_user WHERE id = ?",
+                Integer.class,
+                userId
+        );
+        return required != null && required == 1;
     }
 
     public Optional<String> findTotpSecret(long userId) {
@@ -444,13 +472,14 @@ public class AuthUserRepository {
             Long departmentId,
             String affiliationCompany,
             Long employeeId,
-            boolean enabled
+            boolean enabled,
+            boolean mfaRequired
     ) {
         jdbc.update(
                 """
                 UPDATE auth_user
                 SET display_name = ?, email = ?, department_id = ?, affiliation_company = ?,
-                    employee_id = ?, enabled = ?
+                    employee_id = ?, enabled = ?, mfa_required = ?
                 WHERE id = ?
                 """,
                 displayName,
@@ -459,6 +488,7 @@ public class AuthUserRepository {
                 affiliationCompany,
                 employeeId,
                 enabled ? 1 : 0,
+                mfaRequired ? 1 : 0,
                 id
         );
     }
@@ -583,7 +613,8 @@ public class AuthUserRepository {
             String employeeCode,
             String employeeName,
             boolean enabled,
-            boolean totpEnabled
+            boolean totpEnabled,
+            boolean mfaRequired
     ) {
     }
 }
