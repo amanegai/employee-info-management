@@ -16,6 +16,7 @@ public record AuthUserListItemDto(
         String employeeName,
         boolean enabled,
         boolean totpEnabled,
+        boolean mfaRequired,
         List<AuthUserAssignmentDto> assignments
 ) {
 }

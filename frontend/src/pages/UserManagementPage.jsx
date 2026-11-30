@@ -44,6 +44,7 @@ const EMPTY_FORM = {
   employeeLabel: '',
   employeeCodeQuery: '',
   enabled: true,
+  mfaRequired: false,
 };
 
 function userToForm(user) {
@@ -82,6 +83,7 @@ function userToForm(user) {
     employeeLabel: linked,
     employeeCodeQuery: '',
     enabled: user.enabled,
+    mfaRequired: Boolean(user.mfaRequired),
   };
 }
 
@@ -629,6 +631,7 @@ export default function UserManagementPage() {
         assignments,
         employeeId: form.employeeId ? Number(form.employeeId) : null,
         enabled: form.enabled,
+        mfaRequired: form.mfaRequired,
       };
       if (form.password.trim()) {
         payload.password = form.password;
@@ -928,8 +931,8 @@ export default function UserManagementPage() {
                         </span>
                       </td>
                       <td className="user-mgmt-col-flag">
-                        <span className={`user-mgmt-mfa ${user.totpEnabled ? 'is-enabled' : 'is-disabled'}`}>
-                          {user.totpEnabled ? '有効' : '無効'}
+                        <span className={`user-mgmt-mfa ${user.mfaRequired ? 'is-enabled' : 'is-disabled'}`}>
+                          {user.mfaRequired ? '有効' : '無効'}
                         </span>
                       </td>
                       <td className="user-mgmt-col-flag">
@@ -1415,37 +1418,65 @@ export default function UserManagementPage() {
                       </p>
                     )}
 
-                    <div className="user-form-status-card">
-                      <div className="user-form-status-text">
-                        <span className="user-form-status-title">アカウント状態</span>
-                        <span className="user-form-status-desc">
-                          {form.enabled
-                            ? '有効 — ログインとシステム利用が可能です'
-                            : '無効 — ログインできません'}
-                        </span>
+                    <div className="user-form-status-stack">
+                      <div className="user-form-status-card">
+                        <div className="user-form-status-text">
+                          <span className="user-form-status-title">アカウント状態</span>
+                          <span className="user-form-status-desc">
+                            {form.enabled
+                              ? '有効 — ログインとシステム利用が可能です'
+                              : '無効 — ログインできません'}
+                          </span>
+                        </div>
+                        <label className="user-form-switch" htmlFor="userEnabled">
+                          <input
+                            id="userEnabled"
+                            type="checkbox"
+                            className="user-form-switch-input"
+                            checked={form.enabled}
+                            disabled={editingUser?.username === currentUser?.username}
+                            onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                          />
+                          <span className="user-form-switch-track" aria-hidden="true">
+                            <span className="user-form-switch-thumb" />
+                          </span>
+                          <span className="user-form-switch-label">
+                            {form.enabled ? '有効' : '無効'}
+                          </span>
+                        </label>
+                        {editingUser?.username === currentUser?.username && (
+                          <p className="user-form-status-note mb-0">
+                            <i className="bi bi-info-circle" aria-hidden="true" />
+                            自分自身のアカウントは無効にできません
+                          </p>
+                        )}
                       </div>
-                      <label className="user-form-switch" htmlFor="userEnabled">
-                        <input
-                          id="userEnabled"
-                          type="checkbox"
-                          className="user-form-switch-input"
-                          checked={form.enabled}
-                          disabled={editingUser?.username === currentUser?.username}
-                          onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                        />
-                        <span className="user-form-switch-track" aria-hidden="true">
-                          <span className="user-form-switch-thumb" />
-                        </span>
-                        <span className="user-form-switch-label">
-                          {form.enabled ? '有効' : '無効'}
-                        </span>
-                      </label>
-                      {editingUser?.username === currentUser?.username && (
-                        <p className="user-form-status-note mb-0">
-                          <i className="bi bi-info-circle" aria-hidden="true" />
-                          自分自身のアカウントは無効にできません
-                        </p>
-                      )}
+
+                      <div className="user-form-status-card">
+                        <div className="user-form-status-text">
+                          <span className="user-form-status-title">二要素認証</span>
+                          <span className="user-form-status-desc">
+                            {form.mfaRequired
+                              ? '有効 — ログイン時に二要素認証が必要です'
+                              : '無効 — パスワードのみでログインできます'}
+                          </span>
+                        </div>
+                        <label className="user-form-switch" htmlFor="userMfaRequired">
+                          <input
+                            id="userMfaRequired"
+                            type="checkbox"
+                            className="user-form-switch-input"
+                            checked={form.mfaRequired}
+                            onChange={(e) => setForm({ ...form, mfaRequired: e.target.checked })}
+                          />
+                          <span className="user-form-switch-track" aria-hidden="true">
+                            <span className="user-form-switch-thumb" />
+                          </span>
+                          <span className="user-form-switch-label">
+                            {form.mfaRequired ? '有効' : '無効'}
+                          </span>
+                        </label>
+                      </div>
                     </div>
                   </div>
 

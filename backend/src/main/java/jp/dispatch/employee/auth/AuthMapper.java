@@ -13,6 +13,7 @@ public final class AuthMapper {
     public static UserDto toUserDto(
             AppUserDetails user,
             boolean totpEnabled,
+            boolean mfaRequired,
             int recoveryCodesRemaining,
             List<AuthUserAssignmentDto> assignments
     ) {
@@ -25,6 +26,7 @@ public final class AuthMapper {
                 user.getAffiliationCompany(),
                 user.getEmployeeId(),
                 totpEnabled,
+                mfaRequired,
                 recoveryCodesRemaining,
                 assignments != null ? assignments : List.of()
         );

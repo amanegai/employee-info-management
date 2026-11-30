@@ -12,6 +12,7 @@ public record AuthUserSaveRequest(
         Long departmentId,
         String affiliationCompany,
         Long employeeId,
-        Boolean enabled
+        Boolean enabled,
+        Boolean mfaRequired
 ) {
 }

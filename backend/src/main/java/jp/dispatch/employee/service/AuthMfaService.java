@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jp.dispatch.employee.audit.AuditAction;
 import jp.dispatch.employee.auth.AppUserDetails;
 import jp.dispatch.employee.auth.AuthMapper;
-import jp.dispatch.employee.auth.AuthRoles;
 import jp.dispatch.employee.auth.MfaChallengeService;
 import jp.dispatch.employee.auth.MfaChallengeService.ChallengeType;
 import jp.dispatch.employee.auth.SecurityService;
@@ -67,14 +66,14 @@ public class AuthMfaService {
                     new UsernamePasswordAuthenticationToken(username.trim(), password)
             );
             AppUserDetails user = (AppUserDetails) authentication.getPrincipal();
-            boolean isAdmin = user.getRoles().contains(AuthRoles.ADMIN);
+            boolean mfaRequired = authUserRepository.isMfaRequired(user.getId());
             boolean totpEnabled = authUserRepository.isTotpEnabled(user.getId());
 
-            if (isAdmin && !totpEnabled) {
+            if (mfaRequired && !totpEnabled) {
                 String token = mfaChallengeService.createSetupChallenge(user.getId(), user.getUsername());
                 return LoginResponseDto.mfaSetupRequired(token, user.getUsername());
             }
-            if (totpEnabled) {
+            if (mfaRequired && totpEnabled) {
                 String token = mfaChallengeService.createVerifyChallenge(user.getId(), user.getUsername());
                 return LoginResponseDto.mfaRequired(token, user.getUsername());
             }
@@ -183,8 +182,8 @@ public class AuthMfaService {
     @Transactional
     public void disableForCurrentUser() {
         AppUserDetails current = requireAuthenticatedUser();
-        if (current.getRoles().contains(AuthRoles.ADMIN)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "管理者は二段階認証を無効にできません");
+        if (authUserRepository.isMfaRequired(current.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "必須設定のため二段階認証を無効にできません");
         }
         if (!authUserRepository.isTotpEnabled(current.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "二段階認証は有効ではありません");
@@ -248,10 +247,12 @@ public class AuthMfaService {
 
     private UserDto toUserDto(AppUserDetails user) {
         boolean totpEnabled = authUserRepository.isTotpEnabled(user.getId());
+        boolean mfaRequired = authUserRepository.isMfaRequired(user.getId());
         int remaining = totpEnabled ? recoveryCodeService.countRemaining(user.getId()) : 0;
         return AuthMapper.toUserDto(
                 user,
                 totpEnabled,
+                mfaRequired,
                 remaining,
                 authUserRepository.findAssignmentDtos(user.getId())
         );
