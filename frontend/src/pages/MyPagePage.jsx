@@ -181,9 +181,12 @@ function AttentionCard({ to, label, count, icon, variant, hint }) {
 /** 有給天数は正式公開まで準備中表示 */
 const PAID_LEAVE_PREPARING = '準備中';
 
+/** 有給説明は正式公開まで非表示。再表示時は true に戻す */
+const SHOW_PAID_LEAVE_HELP = false;
+
 function PersonalSection({ data, defaultOpen = true }) {
   const [paidLeaveHelpOpen, setPaidLeaveHelpOpen] = useState(false);
-  const paidLeaveHelpButton = (
+  const paidLeaveHelpButton = SHOW_PAID_LEAVE_HELP ? (
     <button
       type="button"
       className="btn btn-link btn-sm mypage-paid-leave-help-btn"
@@ -192,7 +195,7 @@ function PersonalSection({ data, defaultOpen = true }) {
       <i className="bi bi-question-circle" aria-hidden="true" />
       有給について
     </button>
-  );
+  ) : null;
 
   return (
     <>
@@ -297,7 +300,9 @@ function PersonalSection({ data, defaultOpen = true }) {
           </div>
         </div>
       </details>
-      <PaidLeaveHelpModal open={paidLeaveHelpOpen} onClose={() => setPaidLeaveHelpOpen(false)} />
+      {SHOW_PAID_LEAVE_HELP && (
+        <PaidLeaveHelpModal open={paidLeaveHelpOpen} onClose={() => setPaidLeaveHelpOpen(false)} />
+      )}
     </>
   );
 }
