@@ -178,6 +178,9 @@ function AttentionCard({ to, label, count, icon, variant, hint }) {
   );
 }
 
+/** 有給天数は正式公開まで準備中表示 */
+const PAID_LEAVE_PREPARING = '準備中';
+
 function PersonalSection({ data, defaultOpen = true }) {
   const [paidLeaveHelpOpen, setPaidLeaveHelpOpen] = useState(false);
   const paidLeaveHelpButton = (
@@ -251,10 +254,7 @@ function PersonalSection({ data, defaultOpen = true }) {
                           value={
                             data.paidLeaveEligible === false
                               ? '対象外'
-                              : data.paidLeaveCurrentYearRemaining != null
-                                  && data.paidLeaveCurrentYearRemaining !== ''
-                                ? `${data.paidLeaveCurrentYearRemaining}日`
-                                : ''
+                              : PAID_LEAVE_PREPARING
                           }
                         />
                       </div>
@@ -264,10 +264,7 @@ function PersonalSection({ data, defaultOpen = true }) {
                           value={
                             data.paidLeaveEligible === false
                               ? '対象外'
-                              : data.paidLeavePreviousYearRemaining != null
-                                  && data.paidLeavePreviousYearRemaining !== ''
-                                ? `${data.paidLeavePreviousYearRemaining}日`
-                                : ''
+                              : PAID_LEAVE_PREPARING
                           }
                         />
                       </div>
