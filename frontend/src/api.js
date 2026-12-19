@@ -121,6 +121,7 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   getCurrentUser: () => request('/auth/me'),
   getMyPage: () => request('/mypage'),
+  getMyPageDeptStatus: () => request('/mypage/dept-status'),
   getSummary: () => request('/summary'),
   getMaster: () => request('/master'),
   searchEmployees: (params) => {
@@ -219,13 +220,19 @@ export const api = {
   deleteUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
   listAuditLogs: (params = {}) => {
     const q = new URLSearchParams();
-    if (params.limit) q.set('limit', String(params.limit));
+    if (params.keyword) q.set('keyword', params.keyword);
     if (params.action) q.set('action', params.action);
+    if (params.dateFrom) q.set('dateFrom', params.dateFrom);
+    if (params.dateTo) q.set('dateTo', params.dateTo);
+    if (params.page) q.set('page', String(params.page));
+    if (params.size) q.set('size', String(params.size));
+    if (params.limit) q.set('size', String(params.limit));
     const query = q.toString();
     return request(`/admin/audit-logs${query ? `?${query}` : ''}`);
   },
   matchProject: (body) => request('/project-match', { method: 'POST', body: JSON.stringify(body) }),
   getProjectStatuses: () => request('/projects/meta/statuses'),
+  getProjectRegistrants: () => request('/projects/meta/registrants'),
   getCandidateStages: () => request('/candidates/meta/stages'),
   searchProjects: (params) => {
     const q = new URLSearchParams();

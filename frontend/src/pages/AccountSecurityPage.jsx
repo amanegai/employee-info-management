@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../api';
 import { canManageUsers } from '../auth';
@@ -9,6 +9,7 @@ import ListSectionBar from '../components/ListSectionBar';
 import RecoveryCodesPanel from '../components/RecoveryCodesPanel';
 import { useAuth } from '../context/AuthContext';
 import { useAppMessage } from '../context/MessageContext';
+import { resolveSecurityBackTarget } from '../utils/navigationBack';
 
 const RECOMMENDED_APPS = [
   { name: 'Google Authenticator', icon: 'bi-google' },
@@ -18,6 +19,11 @@ const RECOMMENDED_APPS = [
 export default function AccountSecurityPage() {
   const { user, refreshUser } = useAuth();
   const { showMessage } = useAppMessage();
+  const location = useLocation();
+  const { path: backPath, label: backLabel } = useMemo(
+    () => resolveSecurityBackTarget(location.state),
+    [location.state]
+  );
   const isAdmin = canManageUsers(user);
   const totpEnabled = Boolean(user?.totpEnabled);
   const mfaRequired = Boolean(user?.mfaRequired);
@@ -109,9 +115,9 @@ export default function AccountSecurityPage() {
         title="セキュリティ設定"
         lead="二段階認証（TOTP）でアカウントを保護"
       >
-        <Link to="/" className="btn btn-outline-secondary app-btn account-security-back-btn">
+        <Link to={backPath} className="btn btn-outline-secondary app-btn account-security-back-btn">
           <i className="bi bi-arrow-left" aria-hidden="true" />
-          社員一覧に戻る
+          {backLabel}
         </Link>
       </PageHeader>
 

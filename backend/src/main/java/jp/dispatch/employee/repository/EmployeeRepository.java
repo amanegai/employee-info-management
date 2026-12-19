@@ -109,29 +109,25 @@ public class EmployeeRepository {
             String monthEnd,
             String today
     ) {
-        sql.append("""
-                 AND EXISTS (
-                     SELECT 1 FROM employee_project_assignment a
-                     WHERE a.employee_id = """).append(employeeIdColumn).append("""
-                       AND a.is_primary = 1
-                       AND a.status = 'ACTIVE'
-                       AND a.end_date IS NOT NULL
-                """);
+        sql.append(" AND EXISTS (")
+                .append(" SELECT 1 FROM employee_project_assignment a")
+                .append(" WHERE a.employee_id = ").append(employeeIdColumn)
+                .append(" AND a.is_primary = 1")
+                .append(" AND a.status = 'ACTIVE'")
+                .append(" AND a.end_date IS NOT NULL");
         sql.append(" AND ").append(dialect.textDateGreaterOrEqualParam("a.end_date"));
         sql.append(" AND ").append(dialect.textDateLessOrEqualParam("a.end_date"));
         params.add(monthStart);
         params.add(monthEnd);
-        sql.append("""
-                 )
-                 AND NOT EXISTS (
-                     SELECT 1 FROM employee_project_assignment p
-                     WHERE p.employee_id = """).append(employeeIdColumn).append("""
-                       AND p.is_primary = 1
-                       AND p.status = 'PLANNED'
-                """);
+        sql.append(" )")
+                .append(" AND NOT EXISTS (")
+                .append(" SELECT 1 FROM employee_project_assignment p")
+                .append(" WHERE p.employee_id = ").append(employeeIdColumn)
+                .append(" AND p.is_primary = 1")
+                .append(" AND p.status = 'PLANNED'");
         sql.append(" AND ").append(dialect.textDateGreaterThanParam("p.start_date"));
         params.add(today);
-        sql.append(" ) ");
+        sql.append(" )");
     }
 
     private long countScoped(
@@ -280,33 +276,26 @@ public class EmployeeRepository {
             return;
         }
         String pattern = "%" + skillKeyword.trim() + "%";
-        sql.append("""
-                 AND (
-                     EXISTS (
-                         SELECT 1 FROM employee_skill sk
-                         WHERE sk.employee_id = e.id AND """);
-        sql.append(dialect.likeIgnoreCase("sk.skill_name"));
-        sql.append("""
-                     )
-                     OR EXISTS (
-                         SELECT 1 FROM employee_technical_skill ts
-                         WHERE ts.employee_id = e.id AND """);
-        sql.append(dialect.likeIgnoreCase("ts.item_name"));
-        sql.append("""
-                     )
-                     OR EXISTS (
-                         SELECT 1 FROM employee_personal ep
-                         WHERE ep.employee_id = e.id
-                           AND (
-                               """);
-        sql.append(dialect.likeIgnoreCase("ep.specialty_dev"));
-        sql.append(" OR ");
-        sql.append(dialect.likeIgnoreCase("ep.specialty_business"));
-        sql.append("""
-                           )
-                     )
-                 )
-                """);
+        sql.append(" AND (")
+                .append(" EXISTS (")
+                .append(" SELECT 1 FROM employee_skill sk")
+                .append(" WHERE sk.employee_id = e.id AND ")
+                .append(dialect.likeIgnoreCase("sk.skill_name"))
+                .append(")")
+                .append(" OR EXISTS (")
+                .append(" SELECT 1 FROM employee_technical_skill ts")
+                .append(" WHERE ts.employee_id = e.id AND ")
+                .append(dialect.likeIgnoreCase("ts.item_name"))
+                .append(")")
+                .append(" OR EXISTS (")
+                .append(" SELECT 1 FROM employee_personal ep")
+                .append(" WHERE ep.employee_id = e.id AND (")
+                .append(dialect.likeIgnoreCase("ep.specialty_dev"))
+                .append(" OR ")
+                .append(dialect.likeIgnoreCase("ep.specialty_business"))
+                .append(")")
+                .append(")")
+                .append(")");
         params.add(pattern);
         params.add(pattern);
         params.add(pattern);
@@ -323,12 +312,10 @@ public class EmployeeRepository {
         if (technicalCategory == null || technicalCategory.isBlank()) {
             return;
         }
-        sql.append("""
-                 AND EXISTS (
-                     SELECT 1 FROM employee_technical_skill ts
-                     WHERE ts.employee_id = e.id
-                       AND ts.category = ?
-                """);
+        sql.append(" AND EXISTS (")
+                .append(" SELECT 1 FROM employee_technical_skill ts")
+                .append(" WHERE ts.employee_id = e.id")
+                .append(" AND ts.category = ?");
         params.add(technicalCategory.trim());
         if (technicalItem != null && !technicalItem.isBlank()) {
             sql.append(" AND ts.item_name = ?");

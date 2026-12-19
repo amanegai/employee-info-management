@@ -146,3 +146,20 @@ export function countWorkdaysInMonth(year, month) {
   }
   return count;
 }
+
+/** 土日・祝日を除く第 n 営業日（1-based）。なければ null */
+export function getNthWorkdayOfMonth(year, month, nth) {
+  if (!nth || nth < 1) return null;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  let count = 0;
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const dow = new Date(year, month - 1, day).getDay();
+    if (dow === 0 || dow === 6) continue;
+    if (isJapaneseHoliday(year, month, day)) continue;
+    count += 1;
+    if (count === nth) {
+      return new Date(year, month - 1, day);
+    }
+  }
+  return null;
+}

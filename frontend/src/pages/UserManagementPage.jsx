@@ -299,6 +299,16 @@ export default function UserManagementPage() {
       if (primary && primaryRoleDisallowsSideAssignments(primary.role) && assignments.length > 1) {
         assignments = assignments.filter((a) => a.primary).map((a) => ({ ...a, primary: true }));
       }
+      // 管理者は兼職・社員連携なし
+      if (primary?.role === 'ADMIN') {
+        return {
+          ...prev,
+          assignments,
+          employeeId: null,
+          employeeLabel: '',
+          employeeCodeQuery: '',
+        };
+      }
       return { ...prev, assignments };
     });
   }
@@ -320,10 +330,16 @@ export default function UserManagementPage() {
     () => form.assignments.find((a) => a.primary) || form.assignments[0],
     [form.assignments],
   );
+  const isAdminPrimary = primaryAssignment?.role === 'ADMIN';
   const canAddSideAssignment = useMemo(
     () => !primaryRoleDisallowsSideAssignments(primaryAssignment?.role),
     [primaryAssignment],
   );
+
+  useEffect(() => {
+    if (!modalOpen || !isAdminPrimary) return;
+    clearEmployeeLookupUi();
+  }, [modalOpen, isAdminPrimary]);
 
   function removeAssignment(index) {
     setForm((prev) => {
@@ -629,7 +645,12 @@ export default function UserManagementPage() {
         displayName: form.displayName.trim(),
         email: form.email.trim(),
         assignments,
-        employeeId: form.employeeId ? Number(form.employeeId) : null,
+        employeeId:
+          primaryRow?.role === 'ADMIN'
+            ? null
+            : form.employeeId
+              ? Number(form.employeeId)
+              : null,
         enabled: form.enabled,
         mfaRequired: form.mfaRequired,
       };
@@ -1298,24 +1319,32 @@ export default function UserManagementPage() {
                           );
                         })}
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary btn-sm mb-3"
-                        onClick={addAssignment}
-                        disabled={!canAddSideAssignment}
-                        title={
-                          canAddSideAssignment
-                            ? undefined
-                            : '管理者・一般社員・契約社員・個人事業主の本職では兼職を追加できません'
-                        }
-                      >
-                        <i className="bi bi-plus-lg" aria-hidden="true" /> 兼職を追加
-                      </button>
-                      {!canAddSideAssignment && (
+                      {!isAdminPrimary && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary btn-sm mb-3"
+                          onClick={addAssignment}
+                          disabled={!canAddSideAssignment}
+                          title={
+                            canAddSideAssignment
+                              ? undefined
+                              : '一般社員・契約社員・個人事業主の本職では兼職を追加できません'
+                          }
+                        >
+                          <i className="bi bi-plus-lg" aria-hidden="true" /> 兼職を追加
+                        </button>
+                      )}
+                      {!isAdminPrimary && !canAddSideAssignment && (
                         <p className="user-form-role-hint mb-3">
-                          本職が管理者・一般社員・契約社員・個人事業主の場合、兼職は追加できません。
+                          本職が一般社員・契約社員・個人事業主の場合、兼職は追加できません。
                         </p>
                       )}
+                      {isAdminPrimary && (
+                        <p className="user-form-role-hint mb-3">
+                          管理者は最大権限のため、兼職の追加および社員連携は行いません。
+                        </p>
+                      )}
+                      {!isAdminPrimary && (
                       <div className="user-form-grid user-form-grid-2">
                         <div className="user-form-field" style={{ gridColumn: '1 / -1' }}>
                           <label htmlFor="userEmployeeCode" className="form-label user-form-label">
@@ -1409,6 +1438,7 @@ export default function UserManagementPage() {
                           </p>
                         </div>
                       </div>
+                      )}
                     </section>
 
                     {formError && (

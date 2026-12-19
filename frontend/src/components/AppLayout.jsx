@@ -4,6 +4,7 @@ import { api } from '../api';
 import { canManageUsers, canManageMasterData, canViewClientEvents, canViewClientRecords, canManageHrOps, canViewProjectFeatures, canViewFiles, canWriteProjectFeatures, canViewMeetingRooms, canViewEmployeeDirectory, roleIcon, roleLabel } from '../auth';
 import { useAuth } from '../context/AuthContext';
 import { clearProjectMatchStorage } from '../utils/projectMatchState';
+import { resolveBackLabel } from '../utils/navigationBack';
 import AppMessageBar from './AppMessageBar';
 import NotificationBell from './NotificationBell';
 import PageGuideTour from './guide/PageGuideTour';
@@ -261,6 +262,14 @@ export default function AppLayout() {
               </div>
               <NavLink
                 to="/account/security"
+                state={
+                  location.pathname.startsWith('/account/security')
+                    ? undefined
+                    : {
+                        from: `${location.pathname}${location.search || ''}`,
+                        fromLabel: resolveBackLabel(location.pathname),
+                      }
+                }
                 className={({ isActive }) =>
                   `btn app-header-security-btn app-btn${isActive ? ' active' : ''}`
                 }

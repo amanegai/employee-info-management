@@ -59,6 +59,20 @@ public class DataScopeService {
         return List.copyOf(ids);
     }
 
+    /**
+     * 本職／兼職 1 件分の閲覧可能部門。
+     * 部長は所属部門、事業部長は事業部とその配下。
+     */
+    public List<Long> visibleDepartmentIdsForAssignment(String role, Long departmentId) {
+        if (AuthRoles.DIVISION_HEAD.equals(role)) {
+            return resolveDivisionScope(departmentId);
+        }
+        if (AuthRoles.DEPT_HEAD.equals(role)) {
+            return resolveDepartmentScope(departmentId);
+        }
+        return List.of();
+    }
+
     public List<DepartmentDto> visibleDepartments(List<DepartmentDto> departments) {
         List<Long> scope = visibleDepartmentIdsOrNull();
         if (scope == null) {

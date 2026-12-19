@@ -53,36 +53,22 @@ public class ClientMeetingRepository {
 
         if (keyword != null && !keyword.isBlank()) {
             String pattern = "%" + keyword.trim() + "%";
-            sql.append("""
-                     AND (
-                         """);
-            sql.append(dialect.likeIgnoreCase("cm.client_name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.client_contact_person"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.title"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.location"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.agenda"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.minutes_body"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("cm.issues_summary"));
-            sql.append("""
-                          OR EXISTS (
-                             SELECT 1 FROM client_issue ci
-                             WHERE ci.meeting_id = cm.id
-                               AND (
-                                   """);
-            sql.append(dialect.likeIgnoreCase("ci.title"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("ci.description"));
-            sql.append("""
-                               )
-                         )
-                     )
-                    """);
+            sql.append(" AND (")
+                    .append(dialect.likeIgnoreCase("cm.client_name")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.client_contact_person")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.title")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.location")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.agenda")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.minutes_body")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("cm.issues_summary"))
+                    .append(" OR EXISTS (")
+                    .append(" SELECT 1 FROM client_issue ci")
+                    .append(" WHERE ci.meeting_id = cm.id AND (")
+                    .append(dialect.likeIgnoreCase("ci.title")).append(" OR ")
+                    .append(dialect.likeIgnoreCase("ci.description"))
+                    .append(")")
+                    .append(")")
+                    .append(")");
             for (int i = 0; i < 9; i++) {
                 params.add(pattern);
             }

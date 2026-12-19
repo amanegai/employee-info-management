@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import AppFooter from '../components/AppFooter';
 import PageHeader from '../components/PageHeader';
 import ListSectionBar from '../components/ListSectionBar';
+import { useAppMessage } from '../context/MessageContext';
 
 const ACTION_LABELS = {
   LOGIN: 'ログイン',
@@ -47,6 +48,16 @@ const ACTION_TONES = {
   MASTER_IMPORT: 'employee',
 };
 
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
+const DEFAULT_PAGE_SIZE = 50;
+
+const EMPTY_FILTERS = {
+  keyword: '',
+  action: '',
+  dateFrom: '',
+  dateTo: '',
+};
+
 function formatDateTime(value) {
   if (!value) return '—';
   const normalized = value.replace('T', ' ').slice(0, 19);
@@ -71,27 +82,197 @@ function formatEntity(entityType, entityId) {
   return entityId ? `${label} #${entityId}` : label;
 }
 
-export default function AuditLogPage() {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [actionFilter, setActionFilter] = useState('');
+function buildPageItems(page, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const items = [];
+  const push = (value) => {
+    if (items[items.length - 1] !== value) items.push(value);
+  };
+  push(1);
+  if (page > 3) push('…');
+  for (let p = Math.max(2, page - 1); p <= Math.min(totalPages - 1, page + 1); p += 1) {
+    push(p);
+  }
+  if (page < totalPages - 2) push('…');
+  push(totalPages);
+  return items;
+}
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = { limit: 200 };
-      if (actionFilter) params.action = actionFilter;
-      setLogs(await api.listAuditLogs(params));
-    } catch {
-      setLogs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [actionFilter]);
+function AuditLogPagination({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  loading,
+  onPageChange,
+  onPageSizeChange,
+}) {
+  if (total <= 0) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  const pageItems = buildPageItems(page, totalPages);
+
+  return (
+    <div className="audit-log-pagination" aria-label="ページネーション">
+      <div className="audit-log-pagination-meta">
+        <span>
+          全 {total} 件中 {from}–{to} 件
+        </span>
+        <label className="audit-log-page-size">
+          <span>表示件数</span>
+          <select
+            className="form-select form-select-sm"
+            value={pageSize}
+            disabled={loading}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            aria-label="1ページあたりの表示件数"
+          >
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}件
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="audit-log-pagination-controls">
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm app-btn"
+          disabled={page <= 1 || loading}
+          onClick={() => onPageChange(1)}
+          title="最初のページ"
+          aria-label="最初のページ"
+        >
+          «
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm app-btn"
+          disabled={page <= 1 || loading}
+          onClick={() => onPageChange(page - 1)}
+        >
+          前へ
+        </button>
+        <div className="audit-log-page-numbers" role="group" aria-label="ページ番号">
+          {pageItems.map((item, index) =>
+            item === '…' ? (
+              <span key={`ellipsis-${index}`} className="audit-log-page-ellipsis">
+                …
+              </span>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                className={`btn btn-sm app-btn audit-log-page-btn${
+                  item === page ? ' is-active' : ' btn-outline-secondary'
+                }`}
+                disabled={loading || item === page}
+                onClick={() => onPageChange(item)}
+                aria-current={item === page ? 'page' : undefined}
+              >
+                {item}
+              </button>
+            ),
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm app-btn"
+          disabled={page >= totalPages || loading}
+          onClick={() => onPageChange(page + 1)}
+        >
+          次へ
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm app-btn"
+          disabled={page >= totalPages || loading}
+          onClick={() => onPageChange(totalPages)}
+          title="最後のページ"
+          aria-label="最後のページ"
+        >
+          »
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function AuditLogPage() {
+  const { showMessage } = useAppMessage();
+  const [logs, setLogs] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
+
+  const totalPages = useMemo(
+    () => (pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1),
+    [total, pageSize],
+  );
+
+  const loadData = useCallback(
+    async (filters = appliedFilters, pageToLoad = page) => {
+      setLoading(true);
+      try {
+        const params = {
+          page: pageToLoad,
+          size: pageSize,
+        };
+        if (filters.keyword?.trim()) params.keyword = filters.keyword.trim();
+        if (filters.action) params.action = filters.action;
+        if (filters.dateFrom) params.dateFrom = filters.dateFrom;
+        if (filters.dateTo) params.dateTo = filters.dateTo;
+        const result = await api.listAuditLogs(params);
+        const items = Array.isArray(result) ? result : (result?.items ?? []);
+        const nextTotal = Array.isArray(result) ? result.length : Number(result?.total ?? 0);
+        const maxPage = Math.max(1, Math.ceil(nextTotal / pageSize) || 1);
+        if (pageToLoad > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setLogs(items);
+        setTotal(nextTotal);
+      } catch (e) {
+        showMessage(e.message || '監査ログの取得に失敗しました', 'danger');
+        setLogs([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [appliedFilters, page, pageSize, showMessage],
+  );
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadData(appliedFilters, page);
+  }, [appliedFilters, page, pageSize, loadData]);
+
+  function updateDraft(field, value) {
+    setDraftFilters((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function handleSearch(event) {
+    event.preventDefault();
+    setPage(1);
+    setAppliedFilters({ ...draftFilters });
+  }
+
+  function handleReset() {
+    setDraftFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setPage(1);
+  }
+
+  function handlePageSizeChange(nextSize) {
+    setPageSize(nextSize);
+    setPage(1);
+  }
 
   return (
     <div className="container-fluid py-4 px-3 px-lg-5 list-page audit-log-page">
@@ -109,39 +290,105 @@ export default function AuditLogPage() {
       </PageHeader>
 
       <section className="table-section list-section-panel audit-log-section">
-        <ListSectionBar icon="bi-clock-history" title="ログ一覧" count={logs.length} hideCount={loading} />
+        <ListSectionBar icon="bi-clock-history" title="ログ一覧" count={total} hideCount={loading} />
 
         <div className="list-section-body audit-log-body">
-          <div className="audit-log-toolbar">
-            <div className="audit-log-filter">
-              <label htmlFor="auditActionFilter" className="audit-log-filter-label">
-                <i className="bi bi-sliders" aria-hidden="true" />
-                操作種別
-              </label>
-              <select
-                id="auditActionFilter"
-                className="form-select form-select-sm audit-log-filter-select"
-                value={actionFilter}
-                onChange={(e) => setActionFilter(e.target.value)}
-              >
-                <option value="">すべて</option>
-                {Object.entries(ACTION_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+          <form className="audit-log-toolbar" onSubmit={handleSearch}>
+            <div className="audit-log-filters">
+              <div className="audit-log-filter audit-log-filter--keyword">
+                <label htmlFor="auditKeyword" className="audit-log-filter-label">
+                  <i className="bi bi-search" aria-hidden="true" />
+                  キーワード
+                </label>
+                <input
+                  id="auditKeyword"
+                  type="search"
+                  className="form-control form-control-sm"
+                  placeholder="ユーザー名・詳細・IP など"
+                  value={draftFilters.keyword}
+                  onChange={(e) => updateDraft('keyword', e.target.value)}
+                />
+              </div>
+              <div className="audit-log-filter">
+                <label htmlFor="auditActionFilter" className="audit-log-filter-label">
+                  <i className="bi bi-sliders" aria-hidden="true" />
+                  操作種別
+                </label>
+                <select
+                  id="auditActionFilter"
+                  className="form-select form-select-sm audit-log-filter-select"
+                  value={draftFilters.action}
+                  onChange={(e) => updateDraft('action', e.target.value)}
+                >
+                  <option value="">すべて</option>
+                  {Object.entries(ACTION_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="audit-log-filter">
+                <label htmlFor="auditDateFrom" className="audit-log-filter-label">
+                  <i className="bi bi-calendar-event" aria-hidden="true" />
+                  開始日
+                </label>
+                <input
+                  id="auditDateFrom"
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={draftFilters.dateFrom}
+                  onChange={(e) => updateDraft('dateFrom', e.target.value)}
+                />
+              </div>
+              <div className="audit-log-filter">
+                <label htmlFor="auditDateTo" className="audit-log-filter-label">
+                  <i className="bi bi-calendar-check" aria-hidden="true" />
+                  終了日
+                </label>
+                <input
+                  id="auditDateTo"
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={draftFilters.dateTo}
+                  onChange={(e) => updateDraft('dateTo', e.target.value)}
+                />
+              </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm app-btn audit-log-refresh-btn"
-              onClick={loadData}
-              disabled={loading}
-            >
-              <i className="bi bi-arrow-clockwise" aria-hidden="true" />
-              更新
-            </button>
-          </div>
+            <div className="audit-log-toolbar-actions">
+              <button type="submit" className="btn btn-primary btn-sm app-btn" disabled={loading}>
+                <i className="bi bi-search" aria-hidden="true" />
+                検索
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm app-btn"
+                onClick={handleReset}
+                disabled={loading}
+              >
+                クリア
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm app-btn audit-log-refresh-btn"
+                onClick={() => loadData(appliedFilters, page)}
+                disabled={loading}
+              >
+                <i className="bi bi-arrow-clockwise" aria-hidden="true" />
+                更新
+              </button>
+            </div>
+          </form>
+
+          <AuditLogPagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            pageSize={pageSize}
+            loading={loading}
+            onPageChange={setPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
 
           {loading ? (
             <div className="page-state-panel audit-log-state">
@@ -196,6 +443,18 @@ export default function AuditLogPage() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {!loading && logs.length > 0 && (
+            <AuditLogPagination
+              page={page}
+              totalPages={totalPages}
+              total={total}
+              pageSize={pageSize}
+              loading={loading}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+            />
           )}
         </div>
       </section>

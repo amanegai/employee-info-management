@@ -4,8 +4,17 @@ import { api, isOptimisticLockConflict } from '../api';
 import AppFooter from '../components/AppFooter';
 import PageGuideHelpButton from '../components/guide/PageGuideHelpButton';
 import ClientNamePicker from '../components/ClientNamePicker';
+import ProjectRegistrantPicker from '../components/ProjectRegistrantPicker';
 import { useAppMessage } from '../context/MessageContext';
-import { projectStatusLabel, isSkillBasedBillingLabel, parseProjectSkills, assignmentRoleLabel, ASSIGNMENT_ROLE_LABELS } from '../utils/projectWorkflow';
+import { useAuth } from '../context/AuthContext';
+import {
+  projectStatusLabel,
+  isSkillBasedBillingLabel,
+  parseProjectSkills,
+  assignmentRoleLabel,
+  ASSIGNMENT_ROLE_LABELS,
+  PROJECT_GRADE_OPTIONS,
+} from '../utils/projectWorkflow';
 
 function FormField({ id, label, required, hint, children, className = '' }) {
   return (
@@ -37,6 +46,9 @@ const EMPTY_FORM = {
   projectRole: '',
   headcountRequired: '1',
   status: 'OPEN',
+  projectGrade: '',
+  createdBy: '',
+  createdByName: '',
   notes: '',
   version: null,
 };
@@ -59,6 +71,9 @@ function projectToForm(project) {
     projectRole: project.projectRole || '',
     headcountRequired: String(project.headcountRequired ?? 1),
     status: project.status || 'OPEN',
+    projectGrade: project.projectGrade || '',
+    createdBy: project.createdBy != null ? String(project.createdBy) : '',
+    createdByName: project.createdByName || '',
     notes: project.notes || '',
     version: project.version != null ? Number(project.version) : null,
   };
@@ -82,9 +97,20 @@ function buildPayload(form) {
     periodNotes: form.periodNotes.trim() || null,
     projectRole: form.projectRole.trim() || null,
     headcountRequired: Number(form.headcountRequired) || 1,
+    projectGrade: form.projectGrade.trim() || null,
+    createdBy: form.createdBy ? Number(form.createdBy) : null,
     notes: form.notes.trim() || null,
     version: form.version != null ? Number(form.version) : null,
   };
+}
+
+function defaultCreatedBy(user, registrants) {
+  if (!user?.id) return '';
+  const selfId = String(user.id);
+  if (registrants.some((r) => String(r.id) === selfId)) {
+    return selfId;
+  }
+  return '';
 }
 
 export default function ProjectFormPage({ mode = 'create' }) {
@@ -92,12 +118,15 @@ export default function ProjectFormPage({ mode = 'create' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { showMessage } = useAppMessage();
+  const { user } = useAuth();
   const savingRef = useRef(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [statuses, setStatuses] = useState([]);
+  const [registrants, setRegistrants] = useState([]);
   const [initialStatus, setInitialStatus] = useState('OPEN');
-  const [loading, setLoading] = useState(mode === 'edit');
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editAllowed, setEditAllowed] = useState(mode === 'create');
 
   const cancelPath = mode === 'edit' ? `/projects/${id}` : '/projects';
   const returnState = location.state?.from
@@ -121,25 +150,49 @@ export default function ProjectFormPage({ mode = 'create' }) {
   const loadMeta = useCallback(async () => {
     const statusList = await api.getProjectStatuses();
     setStatuses(statusList);
+    const registrantList = await api.getProjectRegistrants();
+    setRegistrants(registrantList || []);
+    return registrantList || [];
   }, []);
 
   useEffect(() => {
     (async () => {
       try {
-        await loadMeta();
+        setLoading(true);
+        let registrantList = [];
+        try {
+          registrantList = await loadMeta();
+        } catch (metaError) {
+          showMessage(metaError.message || '候補データの取得に失敗しました', 'danger');
+        }
         if (mode === 'edit' && id) {
-          setLoading(true);
           const project = await api.getProject(id);
           setForm(projectToForm(project));
           setInitialStatus(project.status || 'OPEN');
+          const isOwner =
+            project.createdBy == null ||
+            (user?.id != null && Number(project.createdBy) === Number(user.id));
+          setEditAllowed(isOwner);
+          if (!isOwner) {
+            showMessage('案件登録者のみ編集できます', 'warning');
+          }
+        } else if (mode === 'create') {
+          setEditAllowed(true);
+          setForm((prev) => ({
+            ...prev,
+            createdBy: prev.createdBy || defaultCreatedBy(user, registrantList),
+          }));
         }
       } catch (e) {
         showMessage(e.message, 'danger');
+        if (mode === 'edit') {
+          setEditAllowed(false);
+        }
       } finally {
         setLoading(false);
       }
     })();
-  }, [id, loadMeta, mode, showMessage]);
+  }, [id, loadMeta, mode, showMessage, user]);
 
   function updateField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -147,13 +200,17 @@ export default function ProjectFormPage({ mode = 'create' }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (savingRef.current) return;
+    if (savingRef.current || !editAllowed) return;
     if (!form.clientId && !form.clientName.trim()) {
       showMessage('取引先を選択するか、取引先名を入力してください', 'warning');
       return;
     }
     if (!form.projectName.trim()) {
       showMessage('案件名は必須です', 'warning');
+      return;
+    }
+    if (!form.createdBy) {
+      showMessage('案件登録者を選択してください', 'warning');
       return;
     }
 
@@ -231,15 +288,23 @@ export default function ProjectFormPage({ mode = 'create' }) {
               className="btn btn-outline-secondary app-btn project-form-action-btn"
             >
               <i className="bi bi-x-lg" aria-hidden="true" />
-              キャンセル
+              {editAllowed ? 'キャンセル' : '戻る'}
             </Link>
-            <button type="submit" className="btn btn-primary app-btn project-form-action-btn" disabled={saving}>
-              {submitLabel}
-            </button>
+            {editAllowed && (
+              <button type="submit" className="btn btn-primary app-btn project-form-action-btn" disabled={saving}>
+                {submitLabel}
+              </button>
+            )}
           </div>
         </header>
 
-        <fieldset disabled={saving}>
+        {!editAllowed && (
+          <div className="alert alert-warning" role="alert">
+            案件登録者が現在のログインユーザーと異なるため、編集できません。
+          </div>
+        )}
+
+        <fieldset disabled={saving || !editAllowed}>
           <div className="project-form-body">
             <section className="client-detail-card project-form-card">
               <div className="client-detail-card-header client-detail-card-header--primary">
@@ -270,7 +335,7 @@ export default function ProjectFormPage({ mode = 'create' }) {
                   </FormField>
                 </div>
 
-                <div className="project-form-meta-grid project-form-meta-grid--pair">
+                <div className={`project-form-meta-grid ${mode === 'edit' ? 'project-form-meta-grid--quad' : 'project-form-meta-grid--triple'}`}>
                   {mode === 'edit' && (
                     <FormField id="projectFormStatus" label="ステータス">
                       <select
@@ -287,11 +352,7 @@ export default function ProjectFormPage({ mode = 'create' }) {
                       </select>
                     </FormField>
                   )}
-                  <FormField
-                    id="projectFormHeadcount"
-                    label="必要人数"
-                    className={mode === 'edit' ? '' : 'project-form-field--solo'}
-                  >
+                  <FormField id="projectFormHeadcount" label="必要人数">
                     <div className="input-group project-form-input-group">
                       <input
                         id="projectFormHeadcount"
@@ -303,6 +364,32 @@ export default function ProjectFormPage({ mode = 'create' }) {
                       />
                       <span className="input-group-text">名</span>
                     </div>
+                  </FormField>
+                  <FormField id="projectFormGrade" label="案件等級">
+                    <select
+                      id="projectFormGrade"
+                      className="form-select"
+                      value={form.projectGrade}
+                      onChange={(e) => updateField('projectGrade', e.target.value)}
+                    >
+                      <option value="">—</option>
+                      {PROJECT_GRADE_OPTIONS.map((grade) => (
+                        <option key={grade} value={grade}>
+                          {grade}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField id="projectFormRegistrant" label="案件登録者" required>
+                    <ProjectRegistrantPicker
+                      id="projectFormRegistrant"
+                      options={registrants}
+                      value={form.createdBy}
+                      fallbackLabel={form.createdByName}
+                      onChange={(nextId) => updateField('createdBy', nextId)}
+                      disabled={saving || !editAllowed}
+                      required
+                    />
                   </FormField>
                 </div>
 

@@ -23,9 +23,10 @@ public final class MasterData {
 
     public static final List<String> ASSIGNMENT_ROLES = AssignmentRoleCodes.ALL;
 
-    /** 議事録・イベント出席者：営業部またはリーター以上 */
+    /** 議事録・イベント出席者：リーター以上（図2役職） */
     public static final List<String> POSITIONS_LEADER_AND_ABOVE = List.of(
             "リーター",
+            "リーダー",
             "代理開発部長",
             "開発部長",
             "事業部長",
@@ -33,6 +34,17 @@ public final class MasterData {
             "人事部長",
             "社長",
             "顧問"
+    );
+
+    /**
+     * タスク担当・出席者候補：図2の役職のうち営業部長・事業部長・開発部長系。
+     * システム権限（auth role）ではなく employee.position で判定する。
+     */
+    public static final List<String> POSITIONS_TASK_PARTICIPANT = List.of(
+            "代理開発部長",
+            "開発部長",
+            "事業部長",
+            "営業部長"
     );
 
     /** 取引先自社担当：代理部長相当以上（リーター未満は対象外） */
@@ -81,25 +93,26 @@ public final class MasterData {
                 """);
     }
 
-    /** 営業部またはリーター以上（既存データの旧役職名も LIKE で許容） */
+    /**
+     * タスク担当・出席者：社員の役職（図2）が営業部長・事業部長・開発部長系。
+     * 既存データの表記ゆれは LIKE で許容。
+     */
     public static void appendEligibleAttendeePositionCondition(StringBuilder sql) {
         sql.append("""
                   AND (
-                      d.name = '営業部'
-                      OR e.position IN (
+                      e.position IN (
                 """);
-        for (int i = 0; i < POSITIONS_LEADER_AND_ABOVE.size(); i++) {
+        for (int i = 0; i < POSITIONS_TASK_PARTICIPANT.size(); i++) {
             if (i > 0) {
                 sql.append(", ");
             }
-            sql.append("'").append(POSITIONS_LEADER_AND_ABOVE.get(i).replace("'", "''")).append("'");
+            sql.append("'").append(POSITIONS_TASK_PARTICIPANT.get(i).replace("'", "''")).append("'");
         }
         sql.append("""
                       )
-                      OR e.position LIKE '%部長%'
-                      OR e.position LIKE '%リーダー%'
-                      OR e.position LIKE '%リータ%'
-                      OR e.position LIKE '%代理%'
+                      OR e.position LIKE '%営業部長%'
+                      OR e.position LIKE '%事業部長%'
+                      OR e.position LIKE '%開発部長%'
                   )
                 """);
     }

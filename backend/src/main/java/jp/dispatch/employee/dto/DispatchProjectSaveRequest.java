@@ -16,7 +16,10 @@ public record DispatchProjectSaveRequest(
         Boolean headcountUnlimited,
         String projectRole,
         String interviewRounds,
+        String projectGrade,
         Long ownerUserId,
+        /** 案件登録者（営業・部長・事業部長のユーザー） */
+        Long createdBy,
         String notes,
         String periodNotes,
         Integer version

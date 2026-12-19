@@ -10,7 +10,11 @@ import ProjectSummaryCards from '../components/ProjectSummaryCards';
 import { canWriteProjectFeatures } from '../auth';
 import { useAuth } from '../context/AuthContext';
 import { useAppMessage } from '../context/MessageContext';
-import { buildProjectSummaryCounts, formatProjectHeadcountDisplay } from '../utils/projectWorkflow';
+import {
+  buildProjectSummaryCounts,
+  formatProjectHeadcountDisplay,
+  projectGradeLabel,
+} from '../utils/projectWorkflow';
 
 const EMPTY_FILTERS = {
   keyword: '',
@@ -24,6 +28,10 @@ export default function ProjectListPage() {
   const { user } = useAuth();
   const { showMessage } = useAppMessage();
   const canEdit = canWriteProjectFeatures(user);
+  const canEditProject = (project) =>
+    canEdit &&
+    (project?.createdBy == null ||
+      (user?.id != null && Number(project.createdBy) === Number(user.id)));
   const [projects, setProjects] = useState([]);
   const [allProjects, setAllProjects] = useState([]);
   const [statuses, setStatuses] = useState([]);
@@ -115,7 +123,7 @@ export default function ProjectListPage() {
     }
   }
 
-  const colSpan = canEdit ? 7 : 6;
+  const colSpan = canEdit ? 9 : 8;
 
   return (
     <div className="container-fluid py-4 px-3 px-lg-5 list-page">
@@ -157,7 +165,9 @@ export default function ProjectListPage() {
                 <col className="project-list-col-client" />
                 <col className="project-list-col-name" />
                 <col className="project-list-col-status" />
+                <col className="project-list-col-grade" />
                 <col className="project-list-col-count" />
+                <col className="project-list-col-registrant" />
                 <col className="project-list-col-date" />
                 <col className="project-list-col-date" />
                 {canEdit && <col className="project-list-col-action" />}
@@ -167,7 +177,9 @@ export default function ProjectListPage() {
                   <th className="project-list-th-text">取引先</th>
                   <th className="project-list-th-text">案件名</th>
                   <th className="project-list-th-meta">ステータス</th>
+                  <th className="project-list-th-meta">案件等級</th>
                   <th className="project-list-th-meta">人数</th>
+                  <th className="project-list-th-meta">案件登録者</th>
                   <th className="project-list-th-meta">開始予定</th>
                   <th className="project-list-th-meta">更新日</th>
                   {canEdit && <th className="project-list-th-action">操作</th>}
@@ -207,24 +219,42 @@ export default function ProjectListPage() {
                         <ProjectStatusBadge status={project.status} />
                       </td>
                       <td className="project-list-cell-meta">
+                        <span
+                          className={`project-grade-badge${
+                            project.projectGrade
+                              ? ` project-grade-${String(project.projectGrade).toLowerCase()}`
+                              : ''
+                          }`}
+                        >
+                          {projectGradeLabel(project.projectGrade)}
+                        </span>
+                      </td>
+                      <td className="project-list-cell-meta">
                         <span className="project-list-count">
                           {formatProjectHeadcountDisplay(project)}
                         </span>
+                      </td>
+                      <td className="project-list-cell-meta project-list-cell-registrant">
+                        {project.createdByName || '—'}
                       </td>
                       <td className="project-list-cell-meta">{project.expectedStartDate || '—'}</td>
                       <td className="project-list-cell-meta">{project.updatedAt?.slice(0, 10) || '—'}</td>
                       {canEdit && (
                         <td className="project-list-cell-action" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            disabled={deletingId === project.id}
-                            aria-label={`${project.projectName} を削除`}
-                            onClick={() => handleDeleteProject(project)}
-                          >
-                            <i className="bi bi-trash" aria-hidden="true" />
-                            {deletingId === project.id ? '削除中…' : '削除'}
-                          </button>
+                          {canEditProject(project) ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger"
+                              disabled={deletingId === project.id}
+                              aria-label={`${project.projectName} を削除`}
+                              onClick={() => handleDeleteProject(project)}
+                            >
+                              <i className="bi bi-trash" aria-hidden="true" />
+                              {deletingId === project.id ? '削除中…' : '削除'}
+                            </button>
+                          ) : (
+                            <span className="text-muted small">—</span>
+                          )}
                         </td>
                       )}
                     </tr>

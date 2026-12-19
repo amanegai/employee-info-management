@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ClientNamePicker from '../ClientNamePicker';
+import EmployeeSearchPicker from '../EmployeeSearchPicker';
 import { formatEmployeeLabel } from '../../utils/clientRecordForm';
 
 function participantInitial(name) {
@@ -393,19 +394,15 @@ export default function ClientRecordFormFields({
                     />
                   </FormField>
                   <FormField label="担当者" htmlFor={`task-assignee-${task.key}`}>
-                    <select
+                    <EmployeeSearchPicker
                       id={`task-assignee-${task.key}`}
-                      className="form-select"
+                      options={eligibleAssignees}
                       value={task.assigneeEmployeeId}
-                      onChange={(e) => onUpdateTask(task.key, 'assigneeEmployeeId', e.target.value)}
-                    >
-                      <option value="">担当者未設定</option>
-                      {eligibleAssignees.map((assignee) => (
-                        <option key={assignee.id} value={assignee.id}>
-                          {formatEmployeeLabel(assignee)}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(nextId) => onUpdateTask(task.key, 'assigneeEmployeeId', nextId)}
+                      allowEmpty
+                      emptyLabel="担当者未設定"
+                      placeholder="担当者を検索して選択"
+                    />
                   </FormField>
                 </div>
                 <FormField label="タスク詳細" htmlFor={`task-desc-${task.key}`}>

@@ -29,7 +29,7 @@ public class DispatchProjectRepository {
                        p.optional_skills, p.billing_unit_price, p.billing_price_label,
                        p.work_location, p.expected_start_date, p.expected_end_date,
                        p.headcount_required, p.headcount_filled, p.headcount_unlimited, p.project_role, p.interview_rounds, p.status,
-                       p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
+                       p.project_grade, p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
                        p.bp_help_requested, p.bp_help_requested_at, p.bp_help_requested_by,
                        req.display_name AS bp_help_requester_name, p.bp_help_note, p.bp_help_slots_needed,
                        p.created_by, creator.display_name AS created_by_name,
@@ -44,15 +44,11 @@ public class DispatchProjectRepository {
         var params = new ArrayList<Object>();
         if (keyword != null && !keyword.isBlank()) {
             String pattern = "%" + keyword.trim() + "%";
-            sql.append("""
-                     AND (
-                         """);
-            sql.append(dialect.likeIgnoreCase("p.client_name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("p.project_name"));
-            sql.append("""
-                     )
-                    """);
+            sql.append(" AND (")
+                    .append(dialect.likeIgnoreCase("p.client_name"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("p.project_name"))
+                    .append(")");
             params.add(pattern);
             params.add(pattern);
         }
@@ -71,7 +67,7 @@ public class DispatchProjectRepository {
                        p.optional_skills, p.billing_unit_price, p.billing_price_label,
                        p.work_location, p.expected_start_date, p.expected_end_date,
                        p.headcount_required, p.headcount_filled, p.headcount_unlimited, p.project_role, p.interview_rounds, p.status,
-                       p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
+                       p.project_grade, p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
                        p.bp_help_requested, p.bp_help_requested_at, p.bp_help_requested_by,
                        req.display_name AS bp_help_requester_name, p.bp_help_note, p.bp_help_slots_needed,
                        p.created_by, creator.display_name AS created_by_name,
@@ -98,7 +94,7 @@ public class DispatchProjectRepository {
                        p.optional_skills, p.billing_unit_price, p.billing_price_label,
                        p.work_location, p.expected_start_date, p.expected_end_date,
                        p.headcount_required, p.headcount_filled, p.headcount_unlimited, p.project_role, p.interview_rounds, p.status,
-                       p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
+                       p.project_grade, p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
                        p.bp_help_requested, p.bp_help_requested_at, p.bp_help_requested_by,
                        req.display_name AS bp_help_requester_name, p.bp_help_note, p.bp_help_slots_needed,
                        p.created_by, creator.display_name AS created_by_name,
@@ -267,7 +263,7 @@ public class DispatchProjectRepository {
                        p.optional_skills, p.billing_unit_price, p.billing_price_label,
                        p.work_location, p.expected_start_date, p.expected_end_date,
                        p.headcount_required, p.headcount_filled, p.headcount_unlimited, p.project_role, p.interview_rounds, p.status,
-                       p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
+                       p.project_grade, p.owner_user_id, au.display_name AS owner_display_name, p.notes, p.period_notes,
                        p.bp_help_requested, p.bp_help_requested_at, p.bp_help_requested_by,
                        req.display_name AS bp_help_requester_name, p.bp_help_note, p.bp_help_slots_needed,
                        p.created_by, creator.display_name AS created_by_name,
@@ -345,6 +341,7 @@ public class DispatchProjectRepository {
             boolean headcountUnlimited,
             String projectRole,
             String interviewRounds,
+            String projectGrade,
             Long ownerUserId,
             Long createdBy,
             String notes,
@@ -359,9 +356,9 @@ public class DispatchProjectRepository {
                         client_id, client_name, project_name, project_text, required_skills, optional_skills,
                         billing_unit_price, billing_price_label, work_location,
                         expected_start_date, expected_end_date, headcount_required, headcount_filled, headcount_unlimited,
-                        project_role, interview_rounds, status, owner_user_id, notes, period_notes,
+                        project_role, interview_rounds, status, project_grade, owner_user_id, notes, period_notes,
                         created_by, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?, ?)
                     """,
                     JdbcGeneratedKeySupport.ID_COLUMNS
             );
@@ -388,20 +385,21 @@ public class DispatchProjectRepository {
             ps.setBoolean(13, headcountUnlimited);
             ps.setString(14, projectRole);
             ps.setString(15, interviewRounds);
+            ps.setString(16, projectGrade);
             if (ownerUserId != null) {
-                ps.setLong(16, ownerUserId);
+                ps.setLong(17, ownerUserId);
             } else {
-                ps.setNull(16, java.sql.Types.BIGINT);
+                ps.setNull(17, java.sql.Types.BIGINT);
             }
-            ps.setString(17, notes);
-            ps.setString(18, periodNotes);
+            ps.setString(18, notes);
+            ps.setString(19, periodNotes);
             if (createdBy != null) {
-                ps.setLong(19, createdBy);
+                ps.setLong(20, createdBy);
             } else {
-                ps.setNull(19, java.sql.Types.BIGINT);
+                ps.setNull(20, java.sql.Types.BIGINT);
             }
-            ps.setString(20, now);
             ps.setString(21, now);
+            ps.setString(22, now);
             return ps;
         }, keyHolder);
         return JdbcGeneratedKeySupport.requireId(keyHolder, "案件の作成に失敗しました");
@@ -425,7 +423,9 @@ public class DispatchProjectRepository {
             boolean headcountUnlimited,
             String projectRole,
             String interviewRounds,
+            String projectGrade,
             Long ownerUserId,
+            Long createdBy,
             String notes,
             String periodNotes,
             String now,
@@ -438,7 +438,7 @@ public class DispatchProjectRepository {
                     optional_skills = ?, billing_unit_price = ?, billing_price_label = ?,
                     work_location = ?, expected_start_date = ?, expected_end_date = ?,
                     headcount_required = ?, headcount_unlimited = ?, project_role = ?, interview_rounds = ?,
-                    owner_user_id = ?, notes = ?, period_notes = ?,
+                    project_grade = ?, owner_user_id = ?, created_by = ?, notes = ?, period_notes = ?,
                     version = version + 1, updated_at = ?
                 WHERE id = ? AND version = ?
                 """,
@@ -457,7 +457,9 @@ public class DispatchProjectRepository {
                 headcountUnlimited,
                 projectRole,
                 interviewRounds,
+                projectGrade,
                 ownerUserId,
+                createdBy,
                 notes,
                 periodNotes,
                 now,
@@ -542,6 +544,7 @@ public class DispatchProjectRepository {
                 rs.getString("project_role"),
                 rs.getString("interview_rounds"),
                 rs.getString("status"),
+                rs.getString("project_grade"),
                 readNullableLong(rs, "owner_user_id"),
                 rs.getString("owner_display_name"),
                 rs.getString("notes"),
