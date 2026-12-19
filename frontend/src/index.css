@@ -362,7 +362,8 @@ body.page-guide-is-open {
   margin-bottom: 0 !important;
 }
 
-.project-summary-cards-row {
+.project-summary-cards-row,
+.client-summary-cards-row {
   margin-bottom: 1rem !important;
 }
 
