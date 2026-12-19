@@ -14,7 +14,7 @@ export default function ClientSummaryCards({ summary, loading, activeStatus, onF
   };
 
   return (
-    <div className="row g-3 mb-4 summary-cards-row">
+    <div className="row g-3 mb-4 summary-cards-row client-summary-cards-row">
       {CARDS.map(({ key, label, variant, icon }) => {
         const isActive = activeStatus === key;
         return (
