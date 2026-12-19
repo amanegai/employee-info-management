@@ -8,8 +8,10 @@ import jp.dispatch.employee.dto.DispatchProjectDto;
 import jp.dispatch.employee.dto.DispatchProjectSaveRequest;
 import jp.dispatch.employee.dto.DispatchProjectStatusRequest;
 import jp.dispatch.employee.dto.ProjectCandidateDto;
+import jp.dispatch.employee.dto.ProjectRegistrantOptionDto;
 import jp.dispatch.employee.model.AssignmentRoleCodes;
 import jp.dispatch.employee.model.ProjectWorkflowData;
+import jp.dispatch.employee.repository.AuthUserRepository;
 import jp.dispatch.employee.repository.ClientRepository;
 import jp.dispatch.employee.repository.DispatchProjectRepository;
 import jp.dispatch.employee.repository.ProjectCandidateRepository;
@@ -37,6 +39,7 @@ public class DispatchProjectService {
     private final ProjectCandidateRepository candidateRepository;
     private final RelatedDataCleanupRepository relatedDataCleanupRepository;
     private final ClientRepository clientRepository;
+    private final AuthUserRepository authUserRepository;
     private final SecurityService securityService;
     private final BpHelpNotificationService bpHelpNotificationService;
     private final ProjectFilledCloseRemindService filledCloseRemindService;
@@ -46,6 +49,7 @@ public class DispatchProjectService {
             ProjectCandidateRepository candidateRepository,
             RelatedDataCleanupRepository relatedDataCleanupRepository,
             ClientRepository clientRepository,
+            AuthUserRepository authUserRepository,
             SecurityService securityService,
             BpHelpNotificationService bpHelpNotificationService,
             ProjectFilledCloseRemindService filledCloseRemindService
@@ -54,6 +58,7 @@ public class DispatchProjectService {
         this.candidateRepository = candidateRepository;
         this.relatedDataCleanupRepository = relatedDataCleanupRepository;
         this.clientRepository = clientRepository;
+        this.authUserRepository = authUserRepository;
         this.securityService = securityService;
         this.bpHelpNotificationService = bpHelpNotificationService;
         this.filledCloseRemindService = filledCloseRemindService;
@@ -62,6 +67,18 @@ public class DispatchProjectService {
     public List<String> getProjectStatuses() {
         requireViewProjectPermission();
         return ProjectWorkflowData.PROJECT_STATUSES;
+    }
+
+    /** 案件登録者候補（営業・部長・事業部長） */
+    public List<ProjectRegistrantOptionDto> listRegistrantOptions() {
+        requireWritePermission();
+        return authUserRepository.findProjectRegistrantCandidates().stream()
+                .map(c -> new ProjectRegistrantOptionDto(
+                        c.id(),
+                        c.displayName() != null && !c.displayName().isBlank() ? c.displayName() : c.username(),
+                        c.username()
+                ))
+                .toList();
     }
 
     public List<DispatchProjectDto> search(String keyword, String status) {
@@ -84,6 +101,7 @@ public class DispatchProjectService {
         String now = timestampNow();
         AppUserDetails user = securityService.currentUser();
         Long ownerUserId = request.ownerUserId() != null ? request.ownerUserId() : (user != null ? user.getId() : null);
+        Long createdBy = resolveCreatedByForCreate(request.createdBy(), user);
         ResolvedClient client = resolveClient(request.clientId(), request.clientName());
         ensureProjectNotDuplicate(client.clientName(), request.projectName().trim());
         long id = projectRepository.insert(
@@ -102,8 +120,9 @@ public class DispatchProjectService {
                 resolveHeadcountUnlimited(request),
                 resolveProjectRole(request.projectRole()),
                 blankToNull(request.interviewRounds()),
+                resolveProjectGrade(request.projectGrade()),
                 ownerUserId,
-                user != null ? user.getId() : null,
+                createdBy,
                 blankToNull(request.notes()),
                 blankToNull(request.periodNotes()),
                 now
@@ -113,11 +132,14 @@ public class DispatchProjectService {
 
     public DispatchProjectDto update(long id, DispatchProjectSaveRequest request) {
         requireWritePermission();
-        ensureProjectExists(id);
+        DispatchProjectDto existing = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "案件が見つかりません"));
+        requireRegistrantOwnership(existing);
         validateSaveRequest(request);
         if (request.version() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "更新バージョンが指定されていません。画面を再読み込みしてください");
         }
+        Long createdBy = resolveCreatedByForUpdate(request.createdBy(), existing);
         String now = timestampNow();
         ResolvedClient client = resolveClient(request.clientId(), request.clientName());
         boolean updated = projectRepository.updateOptimistic(
@@ -137,7 +159,9 @@ public class DispatchProjectService {
                 resolveHeadcountUnlimited(request),
                 resolveProjectRole(request.projectRole()),
                 blankToNull(request.interviewRounds()),
+                resolveProjectGrade(request.projectGrade()),
                 request.ownerUserId(),
+                createdBy,
                 blankToNull(request.notes()),
                 blankToNull(request.periodNotes()),
                 now,
@@ -182,7 +206,9 @@ public class DispatchProjectService {
 
     public DispatchProjectDto updateStatus(long id, DispatchProjectStatusRequest request) {
         requireWritePermission();
-        ensureProjectExists(id);
+        DispatchProjectDto existing = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "案件が見つかりません"));
+        requireRegistrantOwnership(existing);
         if (request.status() == null || request.status().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ステータスは必須です");
         }
@@ -198,7 +224,9 @@ public class DispatchProjectService {
 
     public void delete(long id) {
         requireWritePermission();
-        ensureProjectExists(id);
+        DispatchProjectDto existing = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "案件が見つかりません"));
+        requireRegistrantOwnership(existing);
         relatedDataCleanupRepository.deleteProjectRelations(id);
         if (!projectRepository.deleteById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "案件が見つかりません");
@@ -308,6 +336,63 @@ public class DispatchProjectService {
         return AssignmentRoleCodes.normalize(projectRole);
     }
 
+    private static final java.util.Set<String> PROJECT_GRADES = java.util.Set.of(
+            "SSS", "SS", "S", "A", "B", "C"
+    );
+
+    private static String resolveProjectGrade(String projectGrade) {
+        if (projectGrade == null || projectGrade.isBlank()) {
+            return null;
+        }
+        String normalized = projectGrade.trim().toUpperCase();
+        if (!PROJECT_GRADES.contains(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "案件等級が不正です");
+        }
+        return normalized;
+    }
+
+    private Long resolveCreatedByForCreate(Long requestedCreatedBy, AppUserDetails user) {
+        if (requestedCreatedBy != null) {
+            requireValidRegistrantCandidate(requestedCreatedBy);
+            return requestedCreatedBy;
+        }
+        if (user != null && authUserRepository.isProjectRegistrantCandidate(user.getId())) {
+            return user.getId();
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "案件登録者を選択してください");
+    }
+
+    private Long resolveCreatedByForUpdate(Long requestedCreatedBy, DispatchProjectDto existing) {
+        if (requestedCreatedBy != null) {
+            if (existing.createdBy() != null && requestedCreatedBy.equals(existing.createdBy())) {
+                return requestedCreatedBy;
+            }
+            requireValidRegistrantCandidate(requestedCreatedBy);
+            return requestedCreatedBy;
+        }
+        if (existing.createdBy() != null) {
+            return existing.createdBy();
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "案件登録者を選択してください");
+    }
+
+    private void requireValidRegistrantCandidate(long userId) {
+        if (!authUserRepository.isProjectRegistrantCandidate(userId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "案件登録者は営業・部長・事業部長から選択してください");
+        }
+    }
+
+    /** 案件登録者本人のみ編集・削除可（未設定の旧データは書き込み権限者を許可） */
+    private void requireRegistrantOwnership(DispatchProjectDto project) {
+        if (project.createdBy() == null) {
+            return;
+        }
+        AppUserDetails user = securityService.currentUser();
+        if (user == null || user.getId() != project.createdBy()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "案件登録者のみ編集できます");
+        }
+    }
+
     private static boolean isSkillBasedPriceLabel(String label) {
         if (label == null || label.isBlank()) {
             return false;
@@ -335,6 +420,7 @@ public class DispatchProjectService {
                 project.projectRole(),
                 project.interviewRounds(),
                 project.status(),
+                project.projectGrade(),
                 project.ownerUserId(),
                 project.ownerDisplayName(),
                 project.notes(),

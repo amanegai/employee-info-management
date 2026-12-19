@@ -102,19 +102,15 @@ public class ClientRepository {
     ) {
         if (keyword != null && !keyword.isBlank()) {
             String pattern = "%" + keyword.trim() + "%";
-            sql.append("""
-                     AND (
-                    """);
-            sql.append(dialect.likeIgnoreCase("c.name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("c.location"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("c.client_code"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("COALESCE(c.notes, '')"));
-            sql.append("""
-                     )
-                    """);
+            sql.append(" AND (")
+                    .append(dialect.likeIgnoreCase("c.name"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("c.location"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("c.client_code"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("COALESCE(c.notes, '')"))
+                    .append(")");
             params.add(pattern);
             params.add(pattern);
             params.add(pattern);

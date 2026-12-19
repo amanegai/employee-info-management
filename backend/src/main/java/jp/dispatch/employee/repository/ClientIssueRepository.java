@@ -4,6 +4,7 @@ import jp.dispatch.employee.dto.ClientIssueDto;
 import jp.dispatch.employee.dto.EligibleParticipantDto;
 import jp.dispatch.employee.config.DatabaseDialect;
 import jp.dispatch.employee.config.JdbcGeneratedKeySupport;
+import jp.dispatch.employee.model.MasterData;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -51,17 +52,13 @@ public class ClientIssueRepository {
 
         if (keyword != null && !keyword.isBlank()) {
             String pattern = "%" + keyword.trim() + "%";
-            sql.append("""
-                     AND (
-                         """);
-            sql.append(dialect.likeIgnoreCase("ci.client_name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("ci.title"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("ci.description"));
-            sql.append("""
-                     )
-                    """);
+            sql.append(" AND (")
+                    .append(dialect.likeIgnoreCase("ci.client_name"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("ci.title"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("ci.description"))
+                    .append(")");
             params.add(pattern);
             params.add(pattern);
             params.add(pattern);
@@ -246,6 +243,9 @@ public class ClientIssueRepository {
         return count != null && count > 0;
     }
 
+    /**
+     * タスク担当候補：社員の役職（図2）が営業部長・事業部長・開発部長系。
+     */
     public List<EligibleParticipantDto> findEligibleAssignees(List<Long> scopeDepartmentIds) {
         var sql = new StringBuilder("""
                 SELECT e.id, e.employee_code, e.name, d.name AS department_name, e.position
@@ -253,6 +253,7 @@ public class ClientIssueRepository {
                 LEFT JOIN department d ON d.id = e.department_id
                 WHERE e.work_status != '退職'
                 """);
+        MasterData.appendEligibleAttendeePositionCondition(sql);
         var params = new ArrayList<Object>();
         appendEmployeeScopeClause(sql, params, scopeDepartmentIds, "e");
         sql.append(" ORDER BY e.employee_code");

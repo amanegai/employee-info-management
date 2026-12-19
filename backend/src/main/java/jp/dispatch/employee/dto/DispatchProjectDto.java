@@ -21,6 +21,8 @@ public record DispatchProjectDto(
         String projectRole,
         String interviewRounds,
         String status,
+        /** 案件等級: SSS / SS / S / A / B / C */
+        String projectGrade,
         Long ownerUserId,
         String ownerDisplayName,
         String notes,

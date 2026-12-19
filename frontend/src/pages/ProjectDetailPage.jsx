@@ -19,6 +19,7 @@ import {
   assignmentRoleLabel,
   formatProjectHeadcountDisplay,
   isHeadcountUnlimited,
+  projectGradeLabel,
 } from '../utils/projectWorkflow';
 
 const EMPTY_CONFIRM = { startDate: '', endDate: '', notes: '' };
@@ -104,7 +105,6 @@ export default function ProjectDetailPage() {
 
   const { user } = useAuth();
   const { showMessage } = useAppMessage();
-  const canEdit = canWriteProjectFeatures(user);
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [confirmTarget, setConfirmTarget] = useState(null);
@@ -115,6 +115,12 @@ export default function ProjectDetailPage() {
   const [bpHelpNote, setBpHelpNote] = useState('');
   const [bpHelpSlots, setBpHelpSlots] = useState('');
   const [bpHelpSaving, setBpHelpSaving] = useState(false);
+
+  const canWriteProjects = canWriteProjectFeatures(user);
+  const canEdit =
+    canWriteProjects &&
+    (project?.createdBy == null ||
+      (user?.id != null && Number(project.createdBy) === Number(user.id)));
 
   const loadProject = useCallback(async () => {
     setLoading(true);
@@ -359,10 +365,26 @@ export default function ProjectDetailPage() {
               </div>
             </div>
             <div className="project-detail-kpi-divider" aria-hidden="true" />
+            <div className="project-detail-kpi-item">
+              <span className="project-detail-kpi-label">案件等級</span>
+              <div className="project-detail-kpi-value">
+                <span className={`project-grade-badge${project.projectGrade ? ` project-grade-${String(project.projectGrade).toLowerCase()}` : ''}`}>
+                  {projectGradeLabel(project.projectGrade)}
+                </span>
+              </div>
+            </div>
+            <div className="project-detail-kpi-divider" aria-hidden="true" />
             <div className="project-detail-kpi-item project-detail-kpi-item--metric">
               <span className="project-detail-kpi-label">請求単価</span>
               <div className="project-detail-kpi-value project-detail-kpi-value--price">
                 {formatProjectBillingPrice(project.billingUnitPrice, project.billingPriceLabel)}
+              </div>
+            </div>
+            <div className="project-detail-kpi-divider" aria-hidden="true" />
+            <div className="project-detail-kpi-item">
+              <span className="project-detail-kpi-label">案件登録者</span>
+              <div className="project-detail-kpi-value">
+                {project.createdByName || '—'}
               </div>
             </div>
             <div className="project-detail-kpi-divider" aria-hidden="true" />

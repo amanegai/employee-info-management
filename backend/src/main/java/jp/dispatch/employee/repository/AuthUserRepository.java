@@ -571,6 +571,51 @@ public class AuthUserRepository {
         );
     }
 
+    /**
+     * 案件登録者の選択候補：有効かつ本職／兼職に営業・部長・事業部長を持つユーザー。
+     * （PostgreSQL の DISTINCT + ORDER BY 制約を避けるため EXISTS を使用）
+     */
+    public List<ProjectRegistrantCandidate> findProjectRegistrantCandidates() {
+        return jdbc.query(
+                """
+                SELECT u.id, u.username, u.display_name
+                FROM auth_user u
+                WHERE u.enabled = 1
+                  AND EXISTS (
+                      SELECT 1
+                      FROM auth_user_assignment a
+                      WHERE a.user_id = u.id
+                        AND a.role IN ('SALES_HEAD', 'DEPT_HEAD', 'DIVISION_HEAD')
+                  )
+                ORDER BY COALESCE(u.display_name, u.username), u.username, u.id
+                """,
+                (rs, rowNum) -> new ProjectRegistrantCandidate(
+                        rs.getLong("id"),
+                        rs.getString("display_name"),
+                        rs.getString("username")
+                )
+        );
+    }
+
+    public boolean isProjectRegistrantCandidate(long userId) {
+        Integer count = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM auth_user u
+                INNER JOIN auth_user_assignment a ON a.user_id = u.id
+                WHERE u.id = ?
+                  AND u.enabled = 1
+                  AND a.role IN ('SALES_HEAD', 'DEPT_HEAD', 'DIVISION_HEAD')
+                """,
+                Integer.class,
+                userId
+        );
+        return count != null && count > 0;
+    }
+
+    public record ProjectRegistrantCandidate(long id, String displayName, String username) {
+    }
+
     /** 案件・BP求援通知の宛先（人事以外の有効ユーザー。依頼者本人は呼び出し側で除外） */
     public List<Long> findProjectNotificationRecipientIds() {
         return jdbc.query(

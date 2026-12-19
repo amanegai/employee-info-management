@@ -112,6 +112,7 @@ class ProjectInfoParserTest {
                 null,
                 null,
                 null,
+                null,
                 "8月でも検討可能",
                 false,
                 null,

@@ -1,5 +1,6 @@
 package jp.dispatch.employee.controller;
 
+import jp.dispatch.employee.dto.MyPageDeptStatusDto;
 import jp.dispatch.employee.dto.MyPageDto;
 import jp.dispatch.employee.service.MyPageService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,5 +20,10 @@ public class MyPageController {
     @GetMapping("/mypage")
     public MyPageDto myPage() {
         return myPageService.getCurrent();
+    }
+
+    @GetMapping("/mypage/dept-status")
+    public MyPageDeptStatusDto deptStatus() {
+        return myPageService.getDeptStatus();
     }
 }

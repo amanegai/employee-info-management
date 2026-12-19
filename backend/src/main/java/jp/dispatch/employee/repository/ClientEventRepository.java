@@ -49,17 +49,13 @@ public class ClientEventRepository {
 
         if (keyword != null && !keyword.isBlank()) {
             String pattern = "%" + keyword.trim() + "%";
-            sql.append("""
-                     AND (
-                         """);
-            sql.append(dialect.likeIgnoreCase("ce.client_name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("ce.event_name"));
-            sql.append(" OR ");
-            sql.append(dialect.likeIgnoreCase("ce.location"));
-            sql.append("""
-                     )
-                    """);
+            sql.append(" AND (")
+                    .append(dialect.likeIgnoreCase("ce.client_name"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("ce.event_name"))
+                    .append(" OR ")
+                    .append(dialect.likeIgnoreCase("ce.location"))
+                    .append(")");
             params.add(pattern);
             params.add(pattern);
             params.add(pattern);
@@ -240,8 +236,9 @@ public class ClientEventRepository {
                 """
                 UPDATE client_event
                 SET event_status = '実施済', updated_at = ?
-                WHERE event_status = '予定' """
-                + "AND " + dialect.textDateLessThanParam("event_date"),
+                WHERE event_status = '予定'
+                """
+                + " AND " + dialect.textDateLessThanParam("event_date"),
                 timestamp,
                 today
         );
@@ -253,8 +250,8 @@ public class ClientEventRepository {
                 UPDATE client_event
                 SET event_status = '実施済', updated_at = ?
                 WHERE (event_status IS NULL OR event_status = '')
-                  """
-                + "AND " + dialect.textDateLessThanParam("event_date"),
+                """
+                + " AND " + dialect.textDateLessThanParam("event_date"),
                 timestamp,
                 today
         );
@@ -265,8 +262,9 @@ public class ClientEventRepository {
                 """
                 SELECT id, client_name, event_name, event_date, notes
                 FROM client_event
-                WHERE event_status = '延期' """
-                + "AND " + dialect.textDateLessThanParam("event_date")
+                WHERE event_status = '延期'
+                """
+                + " AND " + dialect.textDateLessThanParam("event_date")
                 + " ORDER BY event_date, id",
                 (rs, rowNum) -> new PostponedEventReviewRow(
                         rs.getLong("id"),

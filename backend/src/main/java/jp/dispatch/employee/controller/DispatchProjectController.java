@@ -5,6 +5,7 @@ import jp.dispatch.employee.dto.DispatchProjectSaveRequest;
 import jp.dispatch.employee.dto.DispatchProjectStatusRequest;
 import jp.dispatch.employee.dto.ProjectCandidateDto;
 import jp.dispatch.employee.dto.ProjectCandidateSaveRequest;
+import jp.dispatch.employee.dto.ProjectRegistrantOptionDto;
 import jp.dispatch.employee.service.DispatchProjectService;
 import jp.dispatch.employee.service.ProjectCandidateService;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +30,11 @@ public class DispatchProjectController {
     @GetMapping("/meta/statuses")
     public List<String> statuses() {
         return projectService.getProjectStatuses();
+    }
+
+    @GetMapping("/meta/registrants")
+    public List<ProjectRegistrantOptionDto> registrants() {
+        return projectService.listRegistrantOptions();
     }
 
     @GetMapping

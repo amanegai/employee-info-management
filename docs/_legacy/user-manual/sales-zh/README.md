@@ -70,7 +70,7 @@
 | [basic-design/](../../basic-design/README.md) | 功能基本设计（开发/评审用） |
 | [view_design/](../../view_design/view_design.md) | 画面仕様（路由・画面一览） |
 | [系统設計書.md](../../../系统設計書.md) | 系统整体设计 |
-| [project-workflow-design.md](../../../project-workflow-design.md) | 案件选考流程详设 |
+| [project-workflow-design.md](../../project-workflow-design.md) | 案件选考流程详设 |
 
 ---
 

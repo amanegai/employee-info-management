@@ -5,11 +5,11 @@ import AppFooter from '../components/AppFooter';
 import PageHeader from '../components/PageHeader';
 import SearchFieldLabel from '../components/SearchFieldLabel';
 import ListSectionBar from '../components/ListSectionBar';
+import EmployeeSearchPicker from '../components/EmployeeSearchPicker';
 import { canWriteClientRecords } from '../auth';
 import { useAppMessage } from '../context/MessageContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  formatEmployeeLabel,
   formatMeetingDateParts,
   TASK_PRIORITY_VARIANTS,
   TASK_STATUS_OPTIONS,
@@ -343,19 +343,16 @@ export default function ClientRecordPage() {
                 <SearchFieldLabel htmlFor="recordAttendee" icon="bi-people">
                   出席者
                 </SearchFieldLabel>
-                <select
+                <EmployeeSearchPicker
                   id="recordAttendee"
-                  className="form-select form-select-sm"
+                  options={eligibleAttendees}
                   value={filters.attendeeEmployeeId}
-                  onChange={(e) => setFilters({ ...filters, attendeeEmployeeId: e.target.value })}
-                >
-                  <option value="">すべて</option>
-                  {eligibleAttendees.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {formatEmployeeLabel(p)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextId) => setFilters({ ...filters, attendeeEmployeeId: nextId })}
+                  allowEmpty
+                  emptyLabel="すべて"
+                  placeholder="出席者を検索して選択"
+                  size="sm"
+                />
               </div>
               <div className="search-form-field">
                 <SearchFieldLabel htmlFor="recordTaskStatus" icon="bi-list-check">
@@ -379,19 +376,16 @@ export default function ClientRecordPage() {
                 <SearchFieldLabel htmlFor="recordTaskAssignee" icon="bi-person-check">
                   タスク担当
                 </SearchFieldLabel>
-                <select
+                <EmployeeSearchPicker
                   id="recordTaskAssignee"
-                  className="form-select form-select-sm"
+                  options={eligibleAssignees}
                   value={filters.taskAssigneeEmployeeId}
-                  onChange={(e) => setFilters({ ...filters, taskAssigneeEmployeeId: e.target.value })}
-                >
-                  <option value="">すべて</option>
-                  {eligibleAssignees.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {formatEmployeeLabel(p)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextId) => setFilters({ ...filters, taskAssigneeEmployeeId: nextId })}
+                  allowEmpty
+                  emptyLabel="すべて"
+                  placeholder="担当者を検索して選択"
+                  size="sm"
+                />
               </div>
             </div>
           </div>

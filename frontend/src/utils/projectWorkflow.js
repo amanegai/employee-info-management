@@ -9,6 +9,14 @@ export const PROJECT_STATUS_LABELS = {
   CANCELLED: 'キャンセル',
 };
 
+/** 案件等級 */
+export const PROJECT_GRADE_OPTIONS = ['SSS', 'SS', 'S', 'A', 'B', 'C'];
+
+export function projectGradeLabel(grade) {
+  if (!grade) return '—';
+  return String(grade).toUpperCase();
+}
+
 export const CANDIDATE_STAGE_LABELS = {
   MATCHED: 'マッチング済',
   PROPOSED: '顧客提案済',

@@ -68,7 +68,7 @@
 | [basic-design/](../../basic-design/README.md) | 機能別基本設計（開発・レビュー用） |
 | [view_design/](../../view_design/view_design.md) | 画面仕様（ルート・画面一覧） |
 | [系统設計書.md](../../../系统設計書.md) | システム全体設計 |
-| [project-workflow-design.md](../../../project-workflow-design.md) | 案件・選考フロー詳細設計 |
+| [project-workflow-design.md](../../project-workflow-design.md) | 案件・選考フロー詳細設計 |
 
 ---
 
